@@ -2,7 +2,7 @@
 
 **ShinchanIt** is a Crayon Shin-chan themed, privacy-first web application built for fast, login-free file and data sharing across shared PCs and study desks. Users scan a temporary QR code to connect their phone and share files or notes directly — with optional **WhatsApp Bot Pairing** as a secondary transfer method, without ever logging into personal accounts on a public computer.
 
-🌐 **Live Demo Website**: [https://qrshareit.vercel.app/](https://qrshareit.vercel.app/)  
+🌐 **Live Demo Website**: [https://shinchanit.vercel.app/](https://shinchanit.vercel.app/)  
 🐙 **GitHub Repository**: [https://github.com/adiitya20/quickshare](https://github.com/adiitya20/quickshare)
 
 ---

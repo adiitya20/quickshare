@@ -10,6 +10,7 @@ import {
 import { 
   handleUploadFiles, 
   handleUploadChunk, 
+  handleShareTextData,
   handleGetSessionFiles, 
   handleDeleteAllSessionFiles 
 } from '../controllers/fileController';
@@ -39,6 +40,12 @@ router.post(
   validateUploadSession,
   uploadMiddleware.array('files', 20),
   handleUploadFiles
+);
+router.post(
+  '/:token/text',
+  fileUploadLimiter,
+  validateUploadSession,
+  handleShareTextData
 );
 router.get('/:token/files', handleGetSessionFiles);
 router.delete('/:token/files', handleDeleteAllSessionFiles);

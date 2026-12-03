@@ -243,4 +243,48 @@ describe('ShinchanIt API & Security Integration Tests', () => {
     expect(twilioRes.text).toContain('<Response><Message>');
     expect(twilioRes.text).toContain('TWILIO-PC-01');
   });
+
+  it('9. Two-way PC <-> Mobile file and text data sharing', async () => {
+    const createRes = await request.post('/api/sessions').send({ pcId: 'BIDIR-PC-01' });
+    const token = createRes.body.token;
+    const encodedToken = encodeURIComponent(token);
+
+    // PC sends a PDF to Mobile
+    const pcFileRes = await request
+      .post(`/api/sessions/${encodedToken}/files`)
+      .field('sender', 'pc')
+      .attach('files', Buffer.from('%PDF-1.4 Lecture Slides'), 'Slides.pdf');
+    expect(pcFileRes.status).toBe(201);
+    expect(pcFileRes.body.files[0].sender).toBe('pc');
+
+    // PC sends a text snippet/link to Mobile
+    const pcTextRes = await request
+      .post(`/api/sessions/${encodedToken}/text`)
+      .send({ text: 'https://example.com/lab-notes', sender: 'pc', title: 'LabLink' });
+    expect(pcTextRes.status).toBe(201);
+    expect(pcTextRes.body.file.sender).toBe('pc');
+    expect(pcTextRes.body.file.originalName).toBe('LabLink.txt');
+
+    // Mobile sends a text snippet back to PC
+    const mobileTextRes = await request
+      .post(`/api/sessions/${encodedToken}/text`)
+      .send({ text: 'Mobile quick note', sender: 'mobile' });
+    expect(mobileTextRes.status).toBe(201);
+    expect(mobileTextRes.body.file.sender).toBe('mobile');
+
+    // Both PC and Mobile read the shared session items with accurate sender tags
+    const infoRes = await request.get(`/api/sessions/${encodedToken}`);
+    expect(infoRes.status).toBe(200);
+    expect(infoRes.body.files.length).toBe(3);
+
+    const pcItems = infoRes.body.files.filter((f: any) => f.sender === 'pc');
+    const mobileItems = infoRes.body.files.filter((f: any) => f.sender === 'mobile');
+    expect(pcItems.length).toBe(2);
+    expect(mobileItems.length).toBe(1);
+
+    // Mobile downloads text content sent by PC
+    const previewRes = await request.get(`/api/files/${pcTextRes.body.file.id}?preview=true`);
+    expect(previewRes.status).toBe(200);
+    expect(previewRes.text).toBe('https://example.com/lab-notes');
+  });
 });

@@ -51,6 +51,7 @@ export function initDatabase() {
           stored_filename TEXT NOT NULL,
           mime_type TEXT NOT NULL,
           size INTEGER NOT NULL,
+          sender TEXT DEFAULT 'mobile',
           created_at DATETIME NOT NULL,
           FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
         );
@@ -61,6 +62,7 @@ export function initDatabase() {
       try { sqliteDb.exec('ALTER TABLE sessions ADD COLUMN paired_phone TEXT'); } catch (e) {}
       try { sqliteDb.exec('ALTER TABLE sessions ADD COLUMN paired_at DATETIME'); } catch (e) {}
       try { sqliteDb.exec('CREATE INDEX IF NOT EXISTS idx_sessions_paired_phone ON sessions(paired_phone)'); } catch (e) {}
+      try { sqliteDb.exec("ALTER TABLE files ADD COLUMN sender TEXT DEFAULT 'mobile'"); } catch (e) {}
     } catch (e) {
       sqliteDb = null;
     }
@@ -291,10 +293,19 @@ export function dbInsertFile(file: FileRecord): void {
   if (sqliteDb) {
     try {
       const stmt = sqliteDb.prepare(`
-        INSERT INTO files (id, session_id, original_filename, stored_filename, mime_type, size, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO files (id, session_id, original_filename, stored_filename, mime_type, size, sender, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `);
-      stmt.run(file.id, file.session_id, file.original_filename, file.stored_filename, file.mime_type, file.size, file.created_at);
+      stmt.run(
+        file.id,
+        file.session_id,
+        file.original_filename,
+        file.stored_filename,
+        file.mime_type,
+        file.size,
+        file.sender || 'mobile',
+        file.created_at
+      );
     } catch (e) {}
   }
 }

@@ -1,10 +1,13 @@
 export type SessionStatus = 'WAITING' | 'CONNECTED' | 'UPLOADING' | 'READY' | 'EXPIRED' | 'CLOSED';
 
+export type FileSender = 'mobile' | 'pc' | 'whatsapp';
+
 export interface FileItem {
   id: string;
   originalName: string;
   mimeType: string;
   size: number;
+  sender?: FileSender;
   createdAt: string;
   downloadUrl: string;
   previewUrl: string;

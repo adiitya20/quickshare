@@ -3,8 +3,8 @@
 @tailwind utilities;
 
 body {
-  background-color: #fff8e7;
-  color: #2b1d19;
+  background-color: #fffdf8;
+  color: #0f172a;
   font-family: "Nunito", ui-rounded, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -19,32 +19,32 @@ h1, h2, h3, .font-display {
 
 #root > div {
   background:
-    radial-gradient(ellipse at 10% 0%, rgba(255, 209, 102, 0.45) 0, transparent 42%),
-    radial-gradient(ellipse at 92% 12%, rgba(255, 155, 143, 0.30) 0, transparent 36%),
-    radial-gradient(ellipse at 50% 100%, rgba(167, 243, 208, 0.22) 0, transparent 45%),
-    #fff8e7;
+    radial-gradient(ellipse at 12% 0%, rgba(186, 230, 253, 0.55) 0, transparent 45%),
+    radial-gradient(ellipse at 90% 10%, rgba(254, 240, 138, 0.48) 0, transparent 38%),
+    radial-gradient(ellipse at 50% 100%, rgba(254, 205, 211, 0.30) 0, transparent 48%),
+    #fffdf8;
 }
 
-/* Crayon Shin-chan Comic Card & Button styling */
+/* Clean Cartoon Card & Button styling (airy Shiro Sky + Shinchan Red + Sunny Yellow) */
 .comic-card {
-  background-color: #fffdf6;
-  border: 2.5px solid #2b1d19;
-  box-shadow: 0 5px 0 #2b1d19;
+  background-color: #ffffff;
+  border: 2px solid #e2e8f0;
+  box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.10), 0 4px 0 #e2e8f0;
 }
 
 .comic-btn {
-  border: 2px solid #2b1d19;
-  box-shadow: 0 3px 0 #2b1d19;
+  border: 2px solid rgba(15, 23, 42, 0.14);
+  box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.15), 0 3px 0 rgba(15, 23, 42, 0.18);
 }
 
 .comic-btn:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 4px 0 #2b1d19;
+  box-shadow: 0 6px 16px -2px rgba(15, 23, 42, 0.18), 0 4px 0 rgba(15, 23, 42, 0.18);
 }
 
 .comic-btn:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #2b1d19;
+  transform: translateY(1px);
+  box-shadow: 0 2px 6px -1px rgba(15, 23, 42, 0.12);
 }
 
 header {
@@ -56,7 +56,7 @@ button, a, label {
 }
 
 button:focus-visible, a:focus-visible, label:focus-within {
-  outline: 3px solid #e63946;
+  outline: 3px solid #ef4444;
   outline-offset: 2px;
 }
 

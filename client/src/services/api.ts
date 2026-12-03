@@ -1,4 +1,4 @@
-import { SessionData, FileItem, SimulateWhatsappPayload, SimulateWhatsappResponse } from '../types/index.js';
+import { SessionData, FileItem, FileSender, SimulateWhatsappPayload, SimulateWhatsappResponse } from '../types/index.js';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -65,7 +65,8 @@ export async function deleteSession(token: string): Promise<void> {
 export async function uploadFiles(
   token: string,
   files: File[],
-  onProgress?: (progressPercent: number) => void
+  onProgress?: (progressPercent: number) => void,
+  sender: FileSender = 'mobile'
 ): Promise<{ success: boolean; files: FileItem[]; totalFiles: number }> {
   const CHUNK_SIZE = 1.5 * 1024 * 1024;
   const encodedToken = encodeURIComponent(token);
@@ -94,6 +95,7 @@ export async function uploadFiles(
       formData.append('originalName', file.name);
       formData.append('mimeType', file.type || 'application/octet-stream');
       formData.append('totalSize', file.size.toString());
+      formData.append('sender', sender);
       formData.append('chunk', chunkBlob, file.name);
 
       const response = await fetch(`${API_BASE}/sessions/${encodedToken}/files/chunk`, {
@@ -129,6 +131,27 @@ export async function uploadFiles(
     files: resultFiles,
     totalFiles: lastTotalFilesCount || resultFiles.length
   };
+}
+
+export async function shareTextData(
+  token: string,
+  text: string,
+  sender: FileSender = 'mobile',
+  title?: string
+): Promise<{ success: boolean; file: FileItem; files: FileItem[]; totalFiles: number }> {
+  const encodedToken = encodeURIComponent(token);
+  const response = await fetch(`${API_BASE}/sessions/${encodedToken}/text`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, sender, title })
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.error || 'Failed to share text data');
+  }
+
+  return response.json();
 }
 
 export async function unpairWhatsappSession(

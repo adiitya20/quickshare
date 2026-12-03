@@ -107,6 +107,7 @@ function formatFileItems(sessionId: string): FileItem[] {
     originalName: f.original_filename,
     mimeType: f.mime_type,
     size: f.size,
+    sender: f.sender || 'mobile',
     createdAt: f.created_at,
     downloadUrl: `/api/files/${f.id}`,
     previewUrl: `/api/files/${f.id}?preview=true`
@@ -334,7 +335,8 @@ export function processIncomingWhatsAppMessage(payload: IncomingWhatsAppPayload)
     `wa-${Date.now()}-${originalName}`,
     resolvedMime,
     buffer.length,
-    buffer
+    buffer,
+    'whatsapp'
   );
 
   updateSessionStatus(session.id, 'READY');
@@ -350,6 +352,7 @@ export function processIncomingWhatsAppMessage(payload: IncomingWhatsAppPayload)
     originalName: fileRecord.original_filename,
     mimeType: fileRecord.mime_type,
     size: fileRecord.size,
+    sender: fileRecord.sender || 'whatsapp',
     createdAt: fileRecord.created_at,
     downloadUrl: `/api/files/${fileRecord.id}`,
     previewUrl: `/api/files/${fileRecord.id}?preview=true`

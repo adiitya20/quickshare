@@ -9,7 +9,7 @@ import {
 import { generateId } from '../utils/crypto';
 import { sanitizeFilename } from '../utils/sanitizer';
 import { config } from '../utils/config';
-import { FileRecord } from '../types';
+import { FileRecord, FileSender } from '../types';
 
 const memoryFileBuffers = new Map<string, Buffer>();
 
@@ -19,7 +19,8 @@ export function createFileRecord(
   storedFilename: string,
   mimeType: string,
   size: number,
-  buffer?: Buffer
+  buffer?: Buffer,
+  sender: FileSender = 'mobile'
 ): FileRecord {
   const fileId = generateId();
   const safeOriginalName = sanitizeFilename(originalFilename);
@@ -32,6 +33,7 @@ export function createFileRecord(
     stored_filename: storedFilename,
     mime_type: mimeType,
     size,
+    sender,
     created_at: now
   };
 

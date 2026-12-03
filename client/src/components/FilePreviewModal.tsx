@@ -48,22 +48,22 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#2b1d19]/80 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/75 backdrop-blur-sm">
       <div className="comic-card rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
         {/* Modal Header */}
-        <div className="p-4 sm:p-5 border-b-2 border-[#2b1d19] flex items-center justify-between bg-[#fef3c7]">
+        <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between bg-gradient-to-r from-sky-50 via-white to-amber-50">
           <div className="flex items-center space-x-3 min-w-0">
-            <div className="p-2 rounded-xl bg-white border-2 border-[#2b1d19] shrink-0">
-              {isPdf && <FileText className="w-6 h-6 text-[#e63946]" />}
-              {isImage && <ImageIcon className="w-6 h-6 text-amber-600" />}
+            <div className="p-2 rounded-xl bg-white border border-slate-200 shrink-0 shadow-sm">
+              {isPdf && <FileText className="w-6 h-6 text-rose-500" />}
+              {isImage && <ImageIcon className="w-6 h-6 text-amber-500" />}
               {isText && <FileCode className="w-6 h-6 text-emerald-600" />}
               {isOfficeDoc && <FileText className="w-6 h-6 text-sky-600" />}
             </div>
             <div className="min-w-0">
-              <h3 className="font-display font-bold text-[#2b1d19] text-base sm:text-lg truncate">
+              <h3 className="font-display font-bold text-slate-900 text-base sm:text-lg truncate">
                 {file.originalName}
               </h3>
-              <p className="text-xs font-bold text-[#5a4239]">
+              <p className="text-xs font-bold text-slate-500">
                 {(file.size / (1024 * 1024)).toFixed(2)} MB • {file.mimeType}
               </p>
             </div>
@@ -73,16 +73,16 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
             {isText && textContent && (
               <button
                 onClick={handleCopyText}
-                className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-[#ffd166] hover:bg-[#fbbf24] text-[#2b1d19] font-extrabold text-xs comic-btn"
+                className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs border border-amber-300"
               >
-                {copiedText ? <Check className="w-4 h-4 text-emerald-700" /> : <Copy className="w-4 h-4" />}
+                {copiedText ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
                 <span>{copiedText ? 'Copied!' : 'Copy Data'}</span>
               </button>
             )}
 
             <button
               onClick={() => onDownload(file)}
-              className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-[#e63946] hover:bg-[#d62839] text-white font-extrabold text-xs comic-btn"
+              className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-extrabold text-xs comic-btn"
             >
               <Download className="w-4 h-4" />
               <span>Download</span>
@@ -90,7 +90,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
 
             <button
               onClick={onClose}
-              className="p-2 rounded-xl text-[#2b1d19] hover:bg-[#ffe4e6] border-2 border-transparent hover:border-[#2b1d19] transition-colors"
+              className="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -98,11 +98,11 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
         </div>
 
         {/* Modal Body Preview Area */}
-        <div className="flex-1 bg-[#2b1d19] overflow-auto p-4 flex items-center justify-center min-h-[400px]">
+        <div className="flex-1 bg-slate-900 overflow-auto p-4 flex items-center justify-center min-h-[400px]">
           {isPdf && (
             <iframe
               src={`${file.previewUrl}#toolbar=1`}
-              className="w-full h-[65vh] rounded-xl border-2 border-[#ffd166] shadow-lg bg-white"
+              className="w-full h-[65vh] rounded-xl border border-slate-700 shadow-lg bg-white"
               title={file.originalName}
             />
           )}
@@ -112,15 +112,15 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
               <img
                 src={file.previewUrl}
                 alt={file.originalName}
-                className="max-h-[65vh] max-w-full object-contain rounded-xl border-2 border-[#ffd166] shadow-xl"
+                className="max-h-[65vh] max-w-full object-contain rounded-xl shadow-xl"
               />
             </div>
           )}
 
           {isText && (
-            <div className="w-full h-[65vh] bg-[#1e1411] text-[#fff8e7] p-6 rounded-xl font-mono text-xs overflow-auto border-2 border-[#ffd166] leading-relaxed">
+            <div className="w-full h-[65vh] bg-slate-950 text-slate-100 p-6 rounded-xl font-mono text-xs overflow-auto border border-slate-800 leading-relaxed">
               {loadingText ? (
-                <div className="flex items-center justify-center h-full text-[#ffd166]">
+                <div className="flex items-center justify-center h-full text-slate-400">
                   Loading shared text data...
                 </div>
               ) : (
@@ -130,17 +130,17 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
           )}
 
           {isOfficeDoc && (
-            <div className="bg-[#3d2923] text-[#fff8e7] p-8 rounded-2xl max-w-md text-center border-2 border-[#ffd166] shadow-2xl">
-              <AlertCircle className="w-12 h-12 text-[#ffd166] mx-auto mb-4" />
+            <div className="bg-slate-800 text-slate-100 p-8 rounded-2xl max-w-md text-center border border-slate-700 shadow-2xl">
+              <AlertCircle className="w-12 h-12 text-amber-400 mx-auto mb-4" />
               <h4 className="font-display font-bold text-lg mb-2">Office Document Ready</h4>
-              <p className="text-xs text-[#f5dec3] mb-6 leading-relaxed">
+              <p className="text-xs text-slate-300 mb-6 leading-relaxed">
                 Word and PowerPoint files open in your desktop app. Download the file directly to this PC.
               </p>
               <div className="flex justify-center space-x-3">
                 <a
                   href={file.downloadUrl}
                   download={file.originalName}
-                  className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-[#e63946] hover:bg-[#d62839] text-white font-extrabold text-xs comic-btn"
+                  className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-extrabold text-xs comic-btn"
                 >
                   <Download className="w-4 h-4" />
                   <span>Download File to PC</span>
@@ -151,11 +151,11 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
         </div>
 
         {/* Footer */}
-        <div className="p-4 bg-[#fff8e7] border-t-2 border-[#2b1d19] flex items-center justify-between text-xs font-bold text-[#5a4239]">
+        <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs font-bold text-slate-500">
           <span>Preview, copy text data, or download shared files directly to this PC.</span>
           <button
             onClick={onClose}
-            className="font-extrabold text-[#2b1d19] hover:text-[#e63946]"
+            className="font-extrabold text-slate-700 hover:text-slate-900"
           >
             Close Preview
           </button>

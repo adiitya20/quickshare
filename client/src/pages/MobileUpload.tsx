@@ -1,7 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Header } from '../components/Header.js';
-import { getSessionInfo, notifyPhoneConnected, uploadFiles } from '../services/api.js';
+import { FilePreviewModal } from '../components/FilePreviewModal.js';
+import {
+  getSessionInfo,
+  notifyPhoneConnected,
+  uploadFiles,
+  shareTextData
+} from '../services/api.js';
+import { getSocket, joinPCSessionRoom } from '../services/socket.js';
 import { SessionData, FileItem } from '../types/index.js';
 import {
   UploadCloud,
@@ -17,22 +24,28 @@ import {
   Lock,
   Smartphone,
   FolderDown,
-  HelpCircle,
-  Sparkles
+  Download,
+  Eye,
+  Send,
+  Monitor,
+  RefreshCw
 } from 'lucide-react';
 
 export const MobileUpload: React.FC = () => {
   const { token } = useParams<{ token: string }>();
   const [session, setSession] = useState<SessionData | null>(null);
+  const [sessionFiles, setSessionFiles] = useState<FileItem[]>([]);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [noteText, setNoteText] = useState<string>('');
+  const [sendingNote, setSendingNote] = useState<boolean>(false);
   const [uploading, setUploading] = useState<boolean>(false);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
-  const [uploadSuccess, setUploadSuccess] = useState<boolean>(false);
-  const [uploadedFiles, setUploadedFiles] = useState<FileItem[]>([]);
+  const [uploadSuccessMsg, setUploadSuccessMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
   const [initError, setInitError] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [showWaGuide, setShowWaGuide] = useState<boolean>(true);
+  const [previewFile, setPreviewFile] = useState<FileItem | null>(null);
 
   useEffect(() => {
     if (!token) {
@@ -47,10 +60,12 @@ export const MobileUpload: React.FC = () => {
       try {
         const sessionData = await getSessionInfo(token);
         setSession(sessionData);
+        setSessionFiles(sessionData.files || []);
 
         if (sessionData.isExpired) {
           setInitError('This QR code session has expired. Please scan the new QR code displayed on the computer.');
         } else {
+          joinPCSessionRoom(token);
           await notifyPhoneConnected(token).catch(() => {});
         }
       } catch (err: any) {
@@ -62,6 +77,77 @@ export const MobileUpload: React.FC = () => {
 
     initMobileUpload();
   }, [token]);
+
+  // Real-time Socket.io listeners so PC -> Mobile updates arrive instantly
+  useEffect(() => {
+    if (!token || !session || session.isExpired) return;
+    const socket = getSocket();
+
+    const handleFilesReceived = (data: { files: FileItem[] }) => {
+      setSessionFiles(data.files);
+    };
+
+    const handleFileDeleted = (data: { fileId: string }) => {
+      setSessionFiles((prev) => prev.filter((f) => f.id !== data.fileId));
+    };
+
+    const handleSessionExpired = () => {
+      setInitError('This sharing session has expired.');
+    };
+
+    const handleSessionClosed = () => {
+      setInitError('This sharing session was closed on the PC.');
+    };
+
+    socket.on('files_received', handleFilesReceived);
+    socket.on('file_deleted', handleFileDeleted);
+    socket.on('session_expired', handleSessionExpired);
+    socket.on('session_closed', handleSessionClosed);
+
+    return () => {
+      socket.off('files_received', handleFilesReceived);
+      socket.off('file_deleted', handleFileDeleted);
+      socket.off('session_expired', handleSessionExpired);
+      socket.off('session_closed', handleSessionClosed);
+    };
+  }, [token, session]);
+
+  // 2-second polling fallback for serverless deployments
+  useEffect(() => {
+    if (!token || !session || initError) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const updated = await getSessionInfo(token);
+        if (updated.isExpired) {
+          setInitError('This sharing session has expired.');
+          return;
+        }
+        if (Array.isArray(updated.files)) {
+          setSessionFiles((prev) =>
+            JSON.stringify(prev) === JSON.stringify(updated.files) ? prev : updated.files!
+          );
+        }
+      } catch {
+        // Ignore transient polling failures
+      }
+    }, 2000);
+
+    return () => clearInterval(interval);
+  }, [token, session, initError]);
+
+  const handleRefresh = async () => {
+    if (!token) return;
+    setRefreshing(true);
+    try {
+      const updated = await getSessionInfo(token);
+      setSessionFiles(updated.files || []);
+    } catch {
+      // Ignore
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -78,7 +164,7 @@ export const MobileUpload: React.FC = () => {
       }
 
       setSelectedFiles((prev) => [...prev, ...validFiles]);
-      setUploadSuccess(false);
+      setUploadSuccessMsg(null);
       setUploadError(null);
       e.target.value = '';
     }
@@ -95,20 +181,49 @@ export const MobileUpload: React.FC = () => {
     setUploading(true);
     setUploadProgress(0);
     setUploadError(null);
+    setUploadSuccessMsg(null);
 
     try {
-      const result = await uploadFiles(token, selectedFiles, (percent) => {
-        setUploadProgress(percent);
-      });
-
-      setUploadedFiles(result.files);
-      setUploadSuccess(true);
+      const result = await uploadFiles(
+        token,
+        selectedFiles,
+        (percent) => setUploadProgress(percent),
+        'mobile'
+      );
       setSelectedFiles([]);
+      setUploadSuccessMsg(`${result.files.length} file(s) sent to ${session?.pcId || 'PC'}!`);
+      await handleRefresh();
     } catch (err: any) {
       setUploadError(err.message || 'Upload failed. Please try again.');
     } finally {
       setUploading(false);
     }
+  };
+
+  const handleSendNote = async () => {
+    if (!token || !noteText.trim()) return;
+    setSendingNote(true);
+    setUploadError(null);
+    setUploadSuccessMsg(null);
+    try {
+      const res = await shareTextData(token, noteText.trim(), 'mobile');
+      if (res.files) setSessionFiles(res.files);
+      setNoteText('');
+      setUploadSuccessMsg(`Text data sent to ${session?.pcId || 'PC'}!`);
+    } catch (err: any) {
+      setUploadError(err.message || 'Failed to send text data.');
+    } finally {
+      setSendingNote(false);
+    }
+  };
+
+  const handleDownload = (file: FileItem) => {
+    const link = document.createElement('a');
+    link.href = file.downloadUrl;
+    link.download = file.originalName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   const formatFileSize = (bytes: number): string => {
@@ -119,19 +234,19 @@ export const MobileUpload: React.FC = () => {
 
   const getFileIcon = (filename: string) => {
     const ext = filename.split('.').pop()?.toLowerCase();
-    if (ext === 'pdf') return <FileText className="w-5 h-5 text-[#e63946]" />;
-    if (['jpg', 'jpeg', 'png', 'webp'].includes(ext || '')) return <ImageIcon className="w-5 h-5 text-amber-600" />;
+    if (ext === 'pdf') return <FileText className="w-5 h-5 text-rose-500" />;
+    if (['jpg', 'jpeg', 'png', 'webp'].includes(ext || '')) return <ImageIcon className="w-5 h-5 text-amber-500" />;
     if (['doc', 'docx'].includes(ext || '')) return <FileText className="w-5 h-5 text-sky-600" />;
-    if (['ppt', 'pptx'].includes(ext || '')) return <FileSpreadsheet className="w-5 h-5 text-orange-600" />;
+    if (['ppt', 'pptx'].includes(ext || '')) return <FileSpreadsheet className="w-5 h-5 text-orange-500" />;
     if (ext === 'txt') return <FileCode className="w-5 h-5 text-emerald-600" />;
-    return <File className="w-5 h-5 text-[#5a4239]" />;
+    return <File className="w-5 h-5 text-slate-500" />;
   };
 
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-12 h-12 rounded-full border-4 border-[#ffd166] border-t-[#e63946] animate-spin mb-4" />
-        <p className="font-bold text-[#2b1d19] text-sm">Connecting to ShinchanIt PC Session...</p>
+        <div className="w-12 h-12 rounded-full border-4 border-sky-200 border-t-rose-500 animate-spin mb-4" />
+        <p className="font-bold text-slate-700 text-sm">Connecting to ShinchanIt PC Session...</p>
       </div>
     );
   }
@@ -142,14 +257,14 @@ export const MobileUpload: React.FC = () => {
         <Header isMobile />
         <main className="flex-1 max-w-md mx-auto px-4 py-12 flex items-center justify-center w-full">
           <div className="comic-card rounded-3xl p-6 text-center w-full space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-[#ffe4e6] text-[#e63946] flex items-center justify-center mx-auto border-2 border-[#2b1d19]">
+            <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-200">
               <AlertTriangle className="w-8 h-8" />
             </div>
-            <h2 className="text-xl font-display font-bold text-[#2b1d19]">QR Code Expired</h2>
-            <p className="text-xs font-bold text-[#5a4239] leading-relaxed">
+            <h2 className="text-xl font-display font-bold text-slate-900">Session Ended</h2>
+            <p className="text-xs font-bold text-slate-600 leading-relaxed">
               {initError || 'This QR token is no longer active.'}
             </p>
-            <div className="pt-2 text-xs font-bold text-[#2b1d19] bg-[#fef3c7] p-3 rounded-xl border-2 border-[#2b1d19]">
+            <div className="pt-2 text-xs font-bold text-slate-700 bg-amber-50 p-3 rounded-xl border border-amber-200">
               Please check the PC screen and scan the newly generated QR code.
             </div>
           </div>
@@ -158,6 +273,9 @@ export const MobileUpload: React.FC = () => {
     );
   }
 
+  const fromPCFiles = sessionFiles.filter((f) => f.sender === 'pc');
+  const sentToPCFiles = sessionFiles.filter((f) => f.sender !== 'pc');
+
   const ACCEPT_TYPES =
     'application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/*,text/plain,.pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.txt';
 
@@ -165,47 +283,118 @@ export const MobileUpload: React.FC = () => {
     <div className="min-h-screen flex flex-col">
       <Header pcId={session.pcId} isMobile />
 
-      <main className="flex-1 max-w-lg mx-auto px-4 py-6 w-full space-y-6">
+      <main className="flex-1 max-w-lg mx-auto px-4 py-6 w-full space-y-5">
         {/* Mobile Header Banner */}
-        <div className="comic-card rounded-3xl p-6 text-center space-y-2">
-          <div className="inline-flex items-center space-x-2 px-3.5 py-1 rounded-full bg-[#d1fae5] text-[#2b1d19] border-2 border-[#2b1d19] text-xs font-extrabold">
-            <Smartphone className="w-3.5 h-3.5 text-emerald-700" />
-            <span>Connected to PC</span>
+        <div className="comic-card rounded-3xl p-5 text-center space-y-2">
+          <div className="inline-flex items-center space-x-2 px-3.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-extrabold">
+            <Smartphone className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Two-Way Share Connected</span>
           </div>
 
-          <h1 className="text-2xl font-display font-bold text-[#2b1d19] tracking-tight">
-            Send Files via ShinchanIt
+          <h1 className="text-2xl font-display font-bold text-slate-900 tracking-tight">
+            Phone ⇄ {session.pcId}
           </h1>
-          <p className="text-xs font-bold text-[#5a4239]">
-            Target PC: <strong className="text-[#e63946]">{session.pcId}</strong>
+          <p className="text-xs font-bold text-slate-500">
+            Send files or text to the PC, and receive files or notes sent from the PC
           </p>
         </div>
 
-        {/* Upload Failure Alert Box */}
+        {/* Received from PC Section */}
+        <div className="comic-card rounded-3xl p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <div className="p-1.5 rounded-xl bg-amber-100 text-amber-800 border border-amber-200">
+                <Monitor className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="font-display font-bold text-slate-900 text-base">
+                  From PC ({fromPCFiles.length})
+                </h2>
+                <p className="text-[11px] font-semibold text-slate-500">
+                  Files & notes shared from {session.pcId} to your phone
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="p-2 rounded-xl bg-slate-50 hover:bg-sky-50 text-slate-600 border border-slate-200"
+              title="Check for files from PC"
+            >
+              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-rose-500' : ''}`} />
+            </button>
+          </div>
+
+          {fromPCFiles.length === 0 ? (
+            <div className="p-4 rounded-2xl bg-sky-50/60 border border-sky-100 text-center text-xs font-semibold text-slate-500">
+              Nothing sent from PC yet. Anything shared from the PC screen will appear right here automatically.
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+              {fromPCFiles.map((file) => (
+                <div
+                  key={file.id}
+                  className="flex items-center justify-between p-3 rounded-2xl bg-amber-50/70 border border-amber-200 text-xs"
+                >
+                  <div className="flex items-center space-x-2.5 min-w-0 pr-2">
+                    <div className="p-2 rounded-xl bg-white border border-amber-200 shrink-0">
+                      {getFileIcon(file.originalName)}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-extrabold text-slate-900 truncate" title={file.originalName}>
+                        {file.originalName}
+                      </p>
+                      <p className="text-[10px] text-slate-500 font-mono font-bold">
+                        {formatFileSize(file.size)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center space-x-1.5 shrink-0">
+                    <button
+                      onClick={() => setPreviewFile(file)}
+                      className="p-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
+                      title="Preview / Copy"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => handleDownload(file)}
+                      className="inline-flex items-center space-x-1 px-2.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-extrabold"
+                      title="Download to Phone"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Save</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Alerts */}
         {uploadError && (
-          <div className="bg-[#ffe4e6] border-2 border-[#2b1d19] rounded-2xl p-4 text-[#9f1239] text-xs font-bold space-y-1 flex items-start space-x-3 shadow-comic-sm">
-            <AlertTriangle className="w-5 h-5 text-[#e63946] shrink-0 mt-0.5" />
+          <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-rose-800 text-xs font-bold space-y-1 flex items-start space-x-3 shadow-sm">
+            <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
             <div>
-              <span className="font-extrabold block">Upload Error</span>
+              <span className="font-extrabold block">Share Error</span>
               <span>{uploadError}</span>
             </div>
           </div>
         )}
 
-        {/* Success Alert */}
-        {uploadSuccess && (
-          <div className="bg-[#d1fae5] border-2 border-[#2b1d19] rounded-3xl p-5 text-[#2b1d19] space-y-2 text-center shadow-comic">
-            <CheckCircle2 className="w-10 h-10 text-emerald-700 mx-auto" />
-            <h3 className="font-display font-bold text-lg">
-              Files beamed to PC! ({uploadedFiles.length})
-            </h3>
-            <p className="text-xs font-bold text-[#065f46]">
-              Your shared files & data are now available on <strong>{session.pcId}</strong>.
+        {uploadSuccessMsg && (
+          <div className="bg-emerald-50 border border-emerald-200 rounded-3xl p-4 text-emerald-900 space-y-1 text-center shadow-sm">
+            <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
+            <h3 className="font-display font-bold text-base">{uploadSuccessMsg}</h3>
+            <p className="text-[11px] font-bold text-emerald-700">
+              Available immediately on {session.pcId}.
             </p>
           </div>
         )}
 
-        {/* Accessible Native File Inputs */}
+        {/* Hidden Native File Inputs */}
         <input
           id="main-file-input"
           type="file"
@@ -224,11 +413,15 @@ export const MobileUpload: React.FC = () => {
           style={{ position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0 }}
         />
 
-        {/* Select Files & WhatsApp Shortcut Buttons */}
-        <div className="comic-card rounded-3xl p-6 space-y-3 text-center">
+        {/* Send to PC Section */}
+        <div className="comic-card rounded-3xl p-5 space-y-3 text-center">
+          <h2 className="font-display font-bold text-slate-900 text-base text-left">
+            Send from Phone to PC
+          </h2>
+
           <label
             htmlFor="main-file-input"
-            className="w-full py-4 px-6 rounded-2xl bg-[#e63946] hover:bg-[#d62839] text-white font-display font-bold text-base comic-btn flex items-center justify-center space-x-2 cursor-pointer select-none"
+            className="w-full py-3.5 px-6 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-display font-bold text-base comic-btn flex items-center justify-center space-x-2 cursor-pointer select-none"
           >
             <Plus className="w-5 h-5" />
             <span>Select Files from Phone</span>
@@ -236,37 +429,39 @@ export const MobileUpload: React.FC = () => {
 
           <label
             htmlFor="whatsapp-file-input"
-            className="w-full py-3.5 px-6 rounded-2xl bg-[#ffd166] hover:bg-[#fbbf24] text-[#2b1d19] font-extrabold text-sm comic-btn flex items-center justify-center space-x-2 cursor-pointer select-none"
+            className="w-full py-3 px-6 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs border border-amber-300 shadow-sm flex items-center justify-center space-x-2 cursor-pointer select-none"
           >
-            <FolderDown className="w-4 h-4" />
-            <span>Pick File Downloaded from WhatsApp</span>
+            <FolderDown className="w-4 h-4 text-amber-700" />
+            <span>Pick Downloaded File</span>
           </label>
 
-          <div className="pt-2">
-            <button
-              onClick={() => setShowWaGuide(!showWaGuide)}
-              className="text-xs text-[#2b1d19] hover:text-[#e63946] font-extrabold inline-flex items-center space-x-1"
-            >
-              <HelpCircle className="w-3.5 h-3.5 text-emerald-700" />
-              <span>{showWaGuide ? 'Hide Tip' : 'How to find WhatsApp documents fast'}</span>
-            </button>
-
-            {showWaGuide && (
-              <div className="mt-3 p-4 rounded-2xl bg-[#fef3c7] border-2 border-[#2b1d19] text-left text-xs text-[#2b1d19] space-y-2">
-                <p className="font-extrabold flex items-center space-x-1">
-                  <Sparkles className="w-3.5 h-3.5 text-[#e63946]" />
-                  <span>Quick File Retrieval:</span>
-                </p>
-                <ol className="list-decimal list-inside space-y-1 text-[11px] font-bold text-[#5a4239] leading-relaxed">
-                  <li>Tap the yellow <strong>"Pick File Downloaded from WhatsApp"</strong> button above.</li>
-                  <li>Choose <strong>Recent</strong> or <strong>Documents</strong> at the top of the picker.</li>
-                  <li>Or use the <strong>WhatsApp Bot</strong> tab on the PC screen to forward directly in chat!</li>
-                </ol>
-              </div>
-            )}
+          {/* Quick Text / Link Note to PC */}
+          <div className="pt-2 border-t border-slate-100 space-y-2 text-left">
+            <p className="text-[11px] font-extrabold text-slate-600">
+              Or send text, link, or code snippet to PC:
+            </p>
+            <div className="flex items-center space-x-2">
+              <input
+                type="text"
+                value={noteText}
+                onChange={(e) => setNoteText(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSendNote()}
+                placeholder="Paste link or message..."
+                className="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold outline-none focus:border-sky-400"
+              />
+              <button
+                type="button"
+                onClick={handleSendNote}
+                disabled={sendingNote || !noteText.trim()}
+                className="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-extrabold inline-flex items-center space-x-1 disabled:opacity-40"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Send</span>
+              </button>
+            </div>
           </div>
 
-          <p className="text-[11px] text-[#5a4239] font-bold pt-1">
+          <p className="text-[11px] text-slate-400 font-bold pt-1">
             Supported: PDF, DOC, DOCX, PPT, PPTX, JPG, PNG, WEBP, TXT
           </p>
         </div>
@@ -274,13 +469,13 @@ export const MobileUpload: React.FC = () => {
         {/* Queue of Selected Files */}
         {selectedFiles.length > 0 && (
           <div className="comic-card rounded-3xl p-5 space-y-4">
-            <div className="flex items-center justify-between border-b-2 border-[#2b1d19]/15 pb-3">
-              <h3 className="font-display font-bold text-[#2b1d19] text-base">
-                Selected Files ({selectedFiles.length})
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-display font-bold text-slate-900 text-base">
+                Ready to Send ({selectedFiles.length})
               </h3>
               <button
                 onClick={() => setSelectedFiles([])}
-                className="text-xs text-[#e63946] hover:underline font-extrabold"
+                className="text-xs text-rose-600 hover:underline font-extrabold"
               >
                 Clear all
               </button>
@@ -290,17 +485,17 @@ export const MobileUpload: React.FC = () => {
               {selectedFiles.map((file, idx) => (
                 <div
                   key={idx}
-                  className="flex items-center justify-between p-3 rounded-2xl bg-[#fff8e7] border-2 border-[#2b1d19] text-xs"
+                  className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
                 >
                   <div className="flex items-center space-x-3 min-w-0 pr-2">
-                    <div className="p-2 rounded-xl bg-white border-2 border-[#2b1d19] shrink-0">
+                    <div className="p-2 rounded-xl bg-white border border-slate-200 shrink-0">
                       {getFileIcon(file.name)}
                     </div>
                     <div className="min-w-0">
-                      <p className="font-extrabold text-[#2b1d19] truncate" title={file.name}>
+                      <p className="font-extrabold text-slate-900 truncate" title={file.name}>
                         {file.name}
                       </p>
-                      <p className="text-[10px] text-[#5a4239] font-mono font-bold">
+                      <p className="text-[10px] text-slate-400 font-mono font-bold">
                         {formatFileSize(file.size)}
                       </p>
                     </div>
@@ -309,7 +504,7 @@ export const MobileUpload: React.FC = () => {
                   <button
                     onClick={() => handleRemoveFile(idx)}
                     disabled={uploading}
-                    className="p-1.5 rounded-lg text-[#5a4239] hover:text-[#e63946] transition-colors"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 transition-colors"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -319,13 +514,13 @@ export const MobileUpload: React.FC = () => {
 
             {uploading && (
               <div className="space-y-2 pt-2">
-                <div className="flex justify-between text-xs font-extrabold text-[#2b1d19]">
+                <div className="flex justify-between text-xs font-extrabold text-slate-800">
                   <span>Beaming to PC...</span>
                   <span>{uploadProgress}%</span>
                 </div>
-                <div className="w-full h-3 bg-[#fef3c7] rounded-full overflow-hidden border-2 border-[#2b1d19]">
+                <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
                   <div
-                    className="h-full bg-[#e63946] transition-all duration-300"
+                    className="h-full bg-rose-500 transition-all duration-300"
                     style={{ width: `${uploadProgress}%` }}
                   />
                 </div>
@@ -338,22 +533,48 @@ export const MobileUpload: React.FC = () => {
               className="w-full py-3.5 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-base comic-btn flex items-center justify-center space-x-2 disabled:opacity-50"
             >
               <UploadCloud className="w-5 h-5" />
-              <span>{uploading ? 'Transferring Files...' : 'Upload Files to PC'}</span>
+              <span>{uploading ? 'Transferring Files...' : 'Send Files to PC'}</span>
             </button>
           </div>
         )}
 
+        {/* Sent to PC History */}
+        {sentToPCFiles.length > 0 && (
+          <div className="comic-card rounded-3xl p-5 space-y-2.5">
+            <h3 className="font-display font-bold text-slate-900 text-sm">
+              Sent to PC ({sentToPCFiles.length})
+            </h3>
+            <div className="space-y-1.5 max-h-40 overflow-y-auto">
+              {sentToPCFiles.map((f) => (
+                <div
+                  key={f.id}
+                  className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <span className="font-bold text-slate-800 truncate pr-2">{f.originalName}</span>
+                  <span className="text-[10px] font-extrabold text-emerald-700 shrink-0">Delivered ✓</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Mobile Security Footer */}
-        <div className="bg-[#2b1d19] text-[#fff8e7] rounded-3xl p-5 text-xs space-y-2 border-2 border-[#2b1d19] shadow-[0_4px_0_#e63946]">
-          <div className="flex items-center space-x-2 text-[#ffd166] font-extrabold">
-            <Lock className="w-4 h-4" />
+        <div className="bg-gradient-to-br from-sky-50 to-white text-slate-800 rounded-3xl p-5 text-xs space-y-2 border-2 border-sky-200 shadow-md">
+          <div className="flex items-center space-x-2 text-sky-900 font-extrabold">
+            <Lock className="w-4 h-4 text-sky-600" />
             <span>Shiro-Guarded Privacy</span>
           </div>
-          <p className="text-[11px] text-[#e7ceb5] leading-relaxed font-semibold">
-            No personal account or WhatsApp login on the lab PC. Shared files and data stay inside this temporary session and auto-delete when you finish.
+          <p className="text-[11px] text-slate-600 leading-relaxed font-semibold">
+            No personal account or WhatsApp login on the shared PC. Shared files and data stay inside this temporary session and auto-delete when you finish.
           </p>
         </div>
       </main>
+
+      <FilePreviewModal
+        file={previewFile}
+        onClose={() => setPreviewFile(null)}
+        onDownload={handleDownload}
+      />
     </div>
   );
 };

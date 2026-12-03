@@ -16,7 +16,26 @@ import {
 import { notifyFilesReceived, notifyFileDeleted } from '../services/socketService';
 import { config } from '../utils/config';
 import { generateId } from '../utils/crypto';
-import { FileItem } from '../types';
+import { FileItem, FileSender } from '../types';
+
+function resolveSender(rawSender: unknown): FileSender {
+  if (rawSender === 'pc') return 'pc';
+  if (rawSender === 'whatsapp') return 'whatsapp';
+  return 'mobile';
+}
+
+function formatSessionFiles(sessionId: string): FileItem[] {
+  return getSessionFiles(sessionId).map((f) => ({
+    id: f.id,
+    originalName: f.original_filename,
+    mimeType: f.mime_type,
+    size: f.size,
+    sender: f.sender || 'mobile',
+    createdAt: f.created_at,
+    downloadUrl: `/api/files/${f.id}`,
+    previewUrl: `/api/files/${f.id}?preview=true`
+  }));
+}
 
 function extractStringParam(param: string | string[] | undefined): string {
   if (Array.isArray(param)) return param[0] || '';
@@ -41,13 +60,14 @@ export function handleUploadChunk(req: Request, res: Response) {
     const originalName = req.body.originalName || 'file';
     const mimeType = req.body.mimeType || 'application/octet-stream';
     const totalSize = parseInt(req.body.totalSize || '0', 10) || file.size;
+    const sender = resolveSender(req.body.sender);
 
     let transfer = chunkStore.get(fileId);
     if (!transfer) {
       transfer = {
         chunks: new Map<number, Buffer>(),
         totalChunks,
-        metadata: { originalName, mimeType, totalSize }
+        metadata: { originalName, mimeType, totalSize, sender }
       };
       chunkStore.set(fileId, transfer);
     }
@@ -64,6 +84,7 @@ export function handleUploadChunk(req: Request, res: Response) {
 
       const combinedBuffer = Buffer.concat(sortedBuffers);
       const storedName = `${fileId}-${Date.now()}`;
+      const resolvedSender = transfer.metadata?.sender || sender;
 
       const fileRecord = createFileRecord(
         session.id,
@@ -71,23 +92,15 @@ export function handleUploadChunk(req: Request, res: Response) {
         storedName,
         mimeType,
         combinedBuffer.length,
-        combinedBuffer
+        combinedBuffer,
+        resolvedSender
       );
 
       chunkStore.delete(fileId);
 
       updateSessionStatus(session.id, 'READY');
 
-      const allFiles = getSessionFiles(session.id);
-      const formattedAllFiles: FileItem[] = allFiles.map(f => ({
-        id: f.id,
-        originalName: f.original_filename,
-        mimeType: f.mime_type,
-        size: f.size,
-        createdAt: f.created_at,
-        downloadUrl: `/api/files/${f.id}`,
-        previewUrl: `/api/files/${f.id}?preview=true`
-      }));
+      const formattedAllFiles = formatSessionFiles(session.id);
 
       notifyFilesReceived(session.id, formattedAllFiles, formattedAllFiles.length);
 
@@ -96,6 +109,7 @@ export function handleUploadChunk(req: Request, res: Response) {
         originalName: fileRecord.original_filename,
         mimeType: fileRecord.mime_type,
         size: fileRecord.size,
+        sender: fileRecord.sender || resolvedSender,
         createdAt: fileRecord.created_at,
         downloadUrl: `/api/files/${fileRecord.id}`,
         previewUrl: `/api/files/${fileRecord.id}?preview=true`
@@ -124,6 +138,7 @@ export function handleUploadFiles(req: Request, res: Response) {
       return res.status(400).json({ error: 'No files were uploaded.' });
     }
 
+    const sender = resolveSender(req.body?.sender);
     const savedFiles: FileItem[] = [];
 
     for (const file of files) {
@@ -134,7 +149,8 @@ export function handleUploadFiles(req: Request, res: Response) {
         storedName,
         file.mimetype || 'application/octet-stream',
         file.size,
-        file.buffer
+        file.buffer,
+        sender
       );
 
       savedFiles.push({
@@ -142,6 +158,7 @@ export function handleUploadFiles(req: Request, res: Response) {
         originalName: fileRecord.original_filename,
         mimeType: fileRecord.mime_type,
         size: fileRecord.size,
+        sender: fileRecord.sender || sender,
         createdAt: fileRecord.created_at,
         downloadUrl: `/api/files/${fileRecord.id}`,
         previewUrl: `/api/files/${fileRecord.id}?preview=true`
@@ -150,28 +167,76 @@ export function handleUploadFiles(req: Request, res: Response) {
 
     updateSessionStatus(session.id, 'READY');
 
-    const allFiles = getSessionFiles(session.id);
-    const formattedAllFiles: FileItem[] = allFiles.map(f => ({
-      id: f.id,
-      originalName: f.original_filename,
-      mimeType: f.mime_type,
-      size: f.size,
-      createdAt: f.created_at,
-      downloadUrl: `/api/files/${f.id}`,
-      previewUrl: `/api/files/${f.id}?preview=true`
-    }));
+    const formattedAllFiles = formatSessionFiles(session.id);
 
     notifyFilesReceived(session.id, formattedAllFiles, formattedAllFiles.length);
 
     return res.status(201).json({
       success: true,
-      message: `${savedFiles.length} file(s) successfully transferred to PC.`,
+      message: `${savedFiles.length} file(s) shared successfully.`,
       files: savedFiles,
       totalFiles: formattedAllFiles.length
     });
   } catch (error: any) {
     console.error('handleUploadFiles error:', error);
     return res.status(500).json({ error: error.message || 'File upload failed.' });
+  }
+}
+
+export function handleShareTextData(req: Request, res: Response) {
+  try {
+    const session = (req as any).sessionRecord;
+    const { text, title, sender: rawSender } = req.body || {};
+
+    if (!text || typeof text !== 'string' || !text.trim()) {
+      return res.status(400).json({ error: 'Text content is required.' });
+    }
+
+    const sender = resolveSender(rawSender);
+    const buffer = Buffer.from(text.trim(), 'utf8');
+    if (buffer.length > config.maxFileSizeMB * 1024 * 1024) {
+      return res.status(400).json({ error: `Text data exceeds ${config.maxFileSizeMB}MB limit.` });
+    }
+
+    const baseTitle = typeof title === 'string' && title.trim() ? title.trim() : `${sender.toUpperCase()}_Note`;
+    const fileName = baseTitle.toLowerCase().endsWith('.txt') ? baseTitle : `${baseTitle}.txt`;
+    const storedName = `text-${Date.now()}-${generateId()}`;
+
+    const fileRecord = createFileRecord(
+      session.id,
+      fileName,
+      storedName,
+      'text/plain',
+      buffer.length,
+      buffer,
+      sender
+    );
+
+    updateSessionStatus(session.id, 'READY');
+
+    const formattedAllFiles = formatSessionFiles(session.id);
+    notifyFilesReceived(session.id, formattedAllFiles, formattedAllFiles.length);
+
+    const fileItem: FileItem = {
+      id: fileRecord.id,
+      originalName: fileRecord.original_filename,
+      mimeType: fileRecord.mime_type,
+      size: fileRecord.size,
+      sender: fileRecord.sender || sender,
+      createdAt: fileRecord.created_at,
+      downloadUrl: `/api/files/${fileRecord.id}`,
+      previewUrl: `/api/files/${fileRecord.id}?preview=true`
+    };
+
+    return res.status(201).json({
+      success: true,
+      file: fileItem,
+      files: formattedAllFiles,
+      totalFiles: formattedAllFiles.length
+    });
+  } catch (error: any) {
+    console.error('handleShareTextData error:', error);
+    return res.status(500).json({ error: error.message || 'Failed to share text data.' });
   }
 }
 
@@ -184,16 +249,7 @@ export function handleGetSessionFiles(req: Request, res: Response) {
       return res.status(404).json({ error: 'Session not found.' });
     }
 
-    const rawFiles = getSessionFiles(session.id);
-    const files: FileItem[] = rawFiles.map(f => ({
-      id: f.id,
-      originalName: f.original_filename,
-      mimeType: f.mime_type,
-      size: f.size,
-      createdAt: f.created_at,
-      downloadUrl: `/api/files/${f.id}`,
-      previewUrl: `/api/files/${f.id}?preview=true`
-    }));
+    const files = formatSessionFiles(session.id);
 
     return res.json({ files });
   } catch (error: any) {

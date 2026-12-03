@@ -12,6 +12,8 @@ export interface SessionRecord {
   paired_at?: string | null;
 }
 
+export type FileSender = 'mobile' | 'pc' | 'whatsapp';
+
 export interface FileRecord {
   id: string;
   session_id: string;
@@ -19,6 +21,7 @@ export interface FileRecord {
   stored_filename: string;
   mime_type: string;
   size: number;
+  sender?: FileSender;
   created_at: string;
 }
 
@@ -57,6 +60,7 @@ export interface FileItem {
   originalName: string;
   mimeType: string;
   size: number;
+  sender: FileSender;
   createdAt: string;
   downloadUrl: string;
   previewUrl: string;

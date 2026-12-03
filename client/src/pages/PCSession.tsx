@@ -9,6 +9,8 @@ import {
   getSessionInfo,
   regenerateSession, 
   unpairWhatsappSession,
+  uploadFiles,
+  shareTextData,
   deleteSingleFile, 
   deleteAllFiles 
 } from '../services/api.js';
@@ -24,6 +26,8 @@ export const PCSession: React.FC = () => {
   const [previewFile, setPreviewFile] = useState<FileItem | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [isRefreshingFiles, setIsRefreshingFiles] = useState<boolean>(false);
+  const [pcSending, setPcSending] = useState<boolean>(false);
+  const [pcUploadProgress, setPcUploadProgress] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
 
   const initSession = useCallback(async () => {
@@ -227,13 +231,52 @@ export const PCSession: React.FC = () => {
     handleDownloadFile(files[0]);
   };
 
+  const handleSendFilesFromPC = async (selected: File[]) => {
+    if (!session || selected.length === 0) return;
+    const blockedExts = ['.exe', '.bat', '.cmd', '.sh', '.ps1', '.js', '.vbs', '.msi'];
+    const valid = selected.filter((f) => !blockedExts.includes(`.${f.name.split('.').pop()?.toLowerCase()}`));
+    if (valid.length < selected.length) {
+      alert('Executable files (.exe, .js, .bat) are blocked for security reasons.');
+    }
+    if (valid.length === 0) return;
+
+    setPcSending(true);
+    setPcUploadProgress(0);
+    setError(null);
+    try {
+      await uploadFiles(session.token, valid, (pct) => setPcUploadProgress(pct), 'pc');
+      await handleManualRefreshFiles();
+    } catch (err: any) {
+      setError(err.message || 'Failed to send file to phone.');
+    } finally {
+      setPcSending(false);
+    }
+  };
+
+  const handleSendTextFromPC = async (text: string, title?: string) => {
+    if (!session || !text.trim()) return;
+    setPcSending(true);
+    setError(null);
+    try {
+      const res = await shareTextData(session.token, text, 'pc', title);
+      if (res.files) {
+        setFiles(res.files);
+        setStatus('READY');
+      }
+    } catch (err: any) {
+      setError(err.message || 'Failed to send text data to phone.');
+    } finally {
+      setPcSending(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col">
       <Header pcId={session?.pcId} />
 
       <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-8">
         {error && (
-          <div className="p-4 rounded-2xl bg-[#ffe4e6] border-2 border-[#2b1d19] shadow-comic-sm text-[#9f1239] text-sm font-bold">
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 shadow-sm text-rose-800 text-sm font-bold">
             {error}
           </div>
         )}
@@ -244,9 +287,9 @@ export const PCSession: React.FC = () => {
           <div className="lg:col-span-5">
             {loading || !session ? (
               <div className="comic-card rounded-3xl p-12 text-center flex flex-col items-center justify-center min-h-[440px]">
-                <div className="w-12 h-12 rounded-full border-4 border-[#ffd166] border-t-[#e63946] animate-spin mb-4" />
-                <p className="text-sm font-bold text-[#5a4239]">
-                  Summoning ShinchanIt PC Session...
+                <div className="w-12 h-12 rounded-full border-4 border-sky-200 border-t-rose-500 animate-spin mb-4" />
+                <p className="text-sm font-bold text-slate-600">
+                  Starting ShinchanIt PC Session...
                 </p>
               </div>
             ) : (
@@ -279,6 +322,11 @@ export const PCSession: React.FC = () => {
               onDeleteAll={handleDeleteAll}
               onRefresh={handleManualRefreshFiles}
               isRefreshing={isRefreshingFiles}
+              onSendFilesFromPC={handleSendFilesFromPC}
+              onSendTextFromPC={handleSendTextFromPC}
+              pcSending={pcSending}
+              pcUploadProgress={pcUploadProgress}
+              sessionDisabled={!session || status === 'EXPIRED' || status === 'CLOSED'}
             />
           </div>
         </div>
