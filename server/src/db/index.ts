@@ -34,12 +34,15 @@ export function initDatabase() {
           token_hash TEXT NOT NULL UNIQUE,
           created_at DATETIME NOT NULL,
           expires_at DATETIME NOT NULL,
-          status TEXT NOT NULL CHECK(status IN ('WAITING', 'CONNECTED', 'UPLOADING', 'READY', 'EXPIRED', 'CLOSED'))
+          status TEXT NOT NULL CHECK(status IN ('WAITING', 'CONNECTED', 'UPLOADING', 'READY', 'EXPIRED', 'CLOSED')),
+          paired_phone TEXT,
+          paired_at DATETIME
         );
 
         CREATE INDEX IF NOT EXISTS idx_sessions_token_hash ON sessions(token_hash);
         CREATE INDEX IF NOT EXISTS idx_sessions_pin ON sessions(pin);
         CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
+        CREATE INDEX IF NOT EXISTS idx_sessions_paired_phone ON sessions(paired_phone);
 
         CREATE TABLE IF NOT EXISTS files (
           id TEXT PRIMARY KEY,
@@ -54,6 +57,10 @@ export function initDatabase() {
 
         CREATE INDEX IF NOT EXISTS idx_files_session_id ON files(session_id);
       `);
+      // Safe migrations for existing SQLite databases
+      try { sqliteDb.exec('ALTER TABLE sessions ADD COLUMN paired_phone TEXT'); } catch (e) {}
+      try { sqliteDb.exec('ALTER TABLE sessions ADD COLUMN paired_at DATETIME'); } catch (e) {}
+      try { sqliteDb.exec('CREATE INDEX IF NOT EXISTS idx_sessions_paired_phone ON sessions(paired_phone)'); } catch (e) {}
     } catch (e) {
       sqliteDb = null;
     }
@@ -71,10 +78,20 @@ export function dbInsertSession(session: SessionRecord): void {
   if (sqliteDb) {
     try {
       const stmt = sqliteDb.prepare(`
-        INSERT INTO sessions (id, pc_id, pin, token_hash, created_at, expires_at, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO sessions (id, pc_id, pin, token_hash, created_at, expires_at, status, paired_phone, paired_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
-      stmt.run(session.id, session.pc_id, session.pin || '', session.token_hash, session.created_at, session.expires_at, session.status);
+      stmt.run(
+        session.id,
+        session.pc_id,
+        session.pin || '',
+        session.token_hash,
+        session.created_at,
+        session.expires_at,
+        session.status,
+        session.paired_phone ?? null,
+        session.paired_at ?? null
+      );
     } catch (e) {}
   }
 }
@@ -94,19 +111,94 @@ export function dbGetSessionByTokenHash(tokenHash: string): SessionRecord | null
 }
 
 export function dbGetSessionByPin(pin: string): SessionRecord | null {
+  if (sqliteDb) {
+    try {
+      const stmt = sqliteDb.prepare('SELECT * FROM sessions WHERE pin = ? AND status NOT IN ("EXPIRED", "CLOSED") ORDER BY created_at DESC LIMIT 1');
+      const res = stmt.get(pin) as SessionRecord | undefined;
+      if (res) {
+        memorySessions.set(res.id, { ...res });
+        return res;
+      }
+    } catch (e) {}
+  }
   for (const s of memorySessions.values()) {
     if (s.pin === pin && s.status !== 'EXPIRED' && s.status !== 'CLOSED') {
       return s;
     }
   }
+  return null;
+}
+
+export function dbGetActiveSessionByPairedPhone(phone: string): SessionRecord | null {
+  if (!phone) return null;
   if (sqliteDb) {
     try {
-      const stmt = sqliteDb.prepare('SELECT * FROM sessions WHERE pin = ? AND status NOT IN ("EXPIRED", "CLOSED")');
-      const res = stmt.get(pin) as SessionRecord | undefined;
-      if (res) return res;
+      const stmt = sqliteDb.prepare(
+        'SELECT * FROM sessions WHERE paired_phone = ? AND status NOT IN ("EXPIRED", "CLOSED") ORDER BY paired_at DESC, created_at DESC LIMIT 1'
+      );
+      const res = stmt.get(phone) as SessionRecord | undefined;
+      if (res) {
+        memorySessions.set(res.id, { ...res });
+        return res;
+      }
     } catch (e) {}
   }
-  return null;
+  const matches: SessionRecord[] = [];
+  for (const s of memorySessions.values()) {
+    if (s.paired_phone === phone && s.status !== 'EXPIRED' && s.status !== 'CLOSED') {
+      matches.push(s);
+    }
+  }
+  if (matches.length === 0) return null;
+  matches.sort((a, b) => new Date(b.paired_at || b.created_at).getTime() - new Date(a.paired_at || a.created_at).getTime());
+  return matches[0];
+}
+
+export function dbSetSessionPairedPhone(id: string, phone: string | null, pairedAt: string | null): void {
+  const session = memorySessions.get(id);
+  if (session) {
+    session.paired_phone = phone;
+    session.paired_at = pairedAt;
+  }
+  if (sqliteDb) {
+    try {
+      const stmt = sqliteDb.prepare('UPDATE sessions SET paired_phone = ?, paired_at = ? WHERE id = ?');
+      stmt.run(phone, pairedAt, id);
+    } catch (e) {}
+  }
+}
+
+export function dbUnpairPhoneFromOtherSessions(phone: string, keepSessionId?: string): SessionRecord[] {
+  const affected: SessionRecord[] = [];
+  if (sqliteDb) {
+    try {
+      const findStmt = keepSessionId
+        ? sqliteDb.prepare('SELECT * FROM sessions WHERE paired_phone = ? AND id != ?')
+        : sqliteDb.prepare('SELECT * FROM sessions WHERE paired_phone = ?');
+      const rows = (keepSessionId ? findStmt.all(phone, keepSessionId) : findStmt.all(phone)) as SessionRecord[];
+      for (const row of rows) {
+        affected.push(row);
+      }
+      const updateStmt = keepSessionId
+        ? sqliteDb.prepare('UPDATE sessions SET paired_phone = NULL, paired_at = NULL WHERE paired_phone = ? AND id != ?')
+        : sqliteDb.prepare('UPDATE sessions SET paired_phone = NULL, paired_at = NULL WHERE paired_phone = ?');
+      if (keepSessionId) {
+        updateStmt.run(phone, keepSessionId);
+      } else {
+        updateStmt.run(phone);
+      }
+    } catch (e) {}
+  }
+  for (const s of memorySessions.values()) {
+    if (s.paired_phone === phone && s.id !== keepSessionId) {
+      if (!affected.some(a => a.id === s.id)) {
+        affected.push({ ...s });
+      }
+      s.paired_phone = null;
+      s.paired_at = null;
+    }
+  }
+  return affected;
 }
 
 export function dbGetSessionById(id: string): SessionRecord | null {
@@ -121,14 +213,24 @@ export function dbGetSessionById(id: string): SessionRecord | null {
 }
 
 export function dbUpdateSessionStatus(id: string, status: SessionStatus): void {
+  const clearPairing = status === 'EXPIRED' || status === 'CLOSED';
   const session = memorySessions.get(id);
   if (session) {
     session.status = status;
+    if (clearPairing) {
+      session.paired_phone = null;
+      session.paired_at = null;
+    }
   }
   if (sqliteDb) {
     try {
-      const stmt = sqliteDb.prepare('UPDATE sessions SET status = ? WHERE id = ?');
-      stmt.run(status, id);
+      if (clearPairing) {
+        const stmt = sqliteDb.prepare('UPDATE sessions SET status = ?, paired_phone = NULL, paired_at = NULL WHERE id = ?');
+        stmt.run(status, id);
+      } else {
+        const stmt = sqliteDb.prepare('UPDATE sessions SET status = ? WHERE id = ?');
+        stmt.run(status, id);
+      }
     } catch (e) {}
   }
 }

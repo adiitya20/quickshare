@@ -4,6 +4,7 @@ import {
   handleGetSessionInfo, 
   handleNotifyPhoneConnected, 
   handleRegenerateSession, 
+  handleUnpairWhatsapp,
   handleDeleteSession 
 } from '../controllers/sessionController';
 import { 
@@ -21,6 +22,7 @@ router.post('/', sessionCreateLimiter, handleCreateSession);
 router.get('/:token', handleGetSessionInfo);
 router.post('/:token/notify-connected', handleNotifyPhoneConnected);
 router.post('/:token/regenerate', handleRegenerateSession);
+router.post('/:token/unpair', handleUnpairWhatsapp);
 router.delete('/:token', handleDeleteSession);
 
 router.post(

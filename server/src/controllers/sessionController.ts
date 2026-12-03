@@ -4,11 +4,14 @@ import {
   getSessionByToken, 
   updateSessionStatus, 
   getSessionFiles, 
-  deleteSessionRecord 
+  deleteSessionRecord,
+  unpairSessionPhone,
+  maskPhoneNumber
 } from '../services/sessionService';
 import { deleteAllSessionFiles } from '../services/fileService';
 import { 
   notifyPhoneConnected, 
+  notifyPhoneDisconnected,
   notifySessionClosed, 
   notifySessionExpired 
 } from '../services/socketService';
@@ -18,6 +21,14 @@ import { FileItem } from '../types';
 function extractStringParam(param: string | string[] | undefined): string {
   if (Array.isArray(param)) return param[0] || '';
   return param || '';
+}
+
+function buildWhatsappUrl(pin: string): string {
+  const botNum = config.whatsappBotNumber.replace(/\D/g, '');
+  const prefillMsg = config.whatsappSandboxKeyword
+    ? `${config.whatsappSandboxKeyword}`
+    : `PAIR ${pin}`;
+  return `https://wa.me/${botNum}?text=${encodeURIComponent(prefillMsg)}`;
 }
 
 export function handleCreateSession(req: Request, res: Response) {
@@ -33,12 +44,7 @@ export function handleCreateSession(req: Request, res: Response) {
     const host = extractStringParam(fwdHost) || req.get('host');
     const clientUrl = extractStringParam(originHeader) || `${protocol}://${host}` || config.clientOrigin;
     const qrUrl = `${clientUrl}/upload/${rawToken}`;
-    
-    const botNum = config.whatsappBotNumber.replace(/\+/g, '');
-    const prefillMsg = config.whatsappSandboxKeyword 
-      ? `${config.whatsappSandboxKeyword}` 
-      : `CONNECT ${session.pin}`;
-    const whatsappUrl = `https://wa.me/${botNum}?text=${encodeURIComponent(prefillMsg)}`;
+    const whatsappUrl = buildWhatsappUrl(session.pin);
 
     return res.status(201).json({
       sessionId: session.id,
@@ -48,6 +54,8 @@ export function handleCreateSession(req: Request, res: Response) {
       qrUrl,
       whatsappUrl,
       whatsappBotNumber: config.whatsappBotNumber,
+      pairedPhoneMasked: null,
+      whatsappLinked: false,
       expiresAt: session.expires_at,
       durationSeconds: config.sessionDurationMinutes * 60
     });
@@ -90,6 +98,10 @@ export function handleGetSessionInfo(req: Request, res: Response) {
       sessionId: session.id,
       pcId: session.pc_id,
       pin: session.pin || '1234',
+      whatsappUrl: buildWhatsappUrl(session.pin || '1234'),
+      whatsappBotNumber: config.whatsappBotNumber,
+      pairedPhoneMasked: maskPhoneNumber(session.paired_phone),
+      whatsappLinked: Boolean(session.paired_phone),
       expiresAt: session.expires_at,
       status: isExpired ? 'EXPIRED' : session.status,
       isExpired,
@@ -147,12 +159,7 @@ export function handleRegenerateSession(req: Request, res: Response) {
     const host = extractStringParam(fwdHost) || req.get('host');
     const clientUrl = extractStringParam(originHeader) || `${protocol}://${host}` || config.clientOrigin;
     const qrUrl = `${clientUrl}/upload/${rawToken}`;
-    
-    const botNum = config.whatsappBotNumber.replace(/\+/g, '');
-    const prefillMsg = config.whatsappSandboxKeyword 
-      ? `${config.whatsappSandboxKeyword}` 
-      : `CONNECT ${session.pin}`;
-    const whatsappUrl = `https://wa.me/${botNum}?text=${encodeURIComponent(prefillMsg)}`;
+    const whatsappUrl = buildWhatsappUrl(session.pin);
 
     return res.status(201).json({
       sessionId: session.id,
@@ -162,11 +169,36 @@ export function handleRegenerateSession(req: Request, res: Response) {
       qrUrl,
       whatsappUrl,
       whatsappBotNumber: config.whatsappBotNumber,
+      pairedPhoneMasked: null,
+      whatsappLinked: false,
       expiresAt: session.expires_at,
       durationSeconds: config.sessionDurationMinutes * 60
     });
   } catch (error: any) {
     return res.status(500).json({ error: error.message || 'Failed to regenerate session' });
+  }
+}
+
+export function handleUnpairWhatsapp(req: Request, res: Response) {
+  try {
+    const token = extractStringParam(req.params.token);
+    const session = getSessionByToken(token);
+
+    if (!session) {
+      return res.status(404).json({ error: 'Session not found' });
+    }
+
+    unpairSessionPhone(session);
+    notifyPhoneDisconnected(session.id, session.pc_id, 'WhatsApp phone disconnected from PC');
+
+    return res.json({
+      success: true,
+      status: session.status,
+      whatsappLinked: false,
+      pairedPhoneMasked: null
+    });
+  } catch (error: any) {
+    return res.status(500).json({ error: error.message || 'Failed to unpair phone' });
   }
 }
 

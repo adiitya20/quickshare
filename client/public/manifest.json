@@ -1,11 +1,11 @@
 {
-  "name": "QrShareIt — Document Transfer",
-  "short_name": "QrShareIt",
-  "description": "Login-Free QR Document Transfer & Printing System for College Computer Labs",
+  "name": "ShinchanIt — Document Transfer",
+  "short_name": "ShinchanIt",
+  "description": "Login-Free QR & WhatsApp File & Data Sharing System for Shared PCs",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#4f46e5",
+  "background_color": "#fff8e7",
+  "theme_color": "#e63946",
   "icons": [
     {
       "src": "/favicon.svg",

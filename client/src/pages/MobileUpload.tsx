@@ -3,22 +3,21 @@ import { useParams } from 'react-router-dom';
 import { Header } from '../components/Header.js';
 import { getSessionInfo, notifyPhoneConnected, uploadFiles } from '../services/api.js';
 import { SessionData, FileItem } from '../types/index.js';
-import { 
-  UploadCloud, 
-  FileText, 
-  Image as ImageIcon, 
-  FileCode, 
-  FileSpreadsheet, 
-  File, 
-  X, 
-  CheckCircle2, 
-  AlertTriangle, 
-  Plus, 
-  Lock, 
+import {
+  UploadCloud,
+  FileText,
+  Image as ImageIcon,
+  FileCode,
+  FileSpreadsheet,
+  File,
+  X,
+  CheckCircle2,
+  AlertTriangle,
+  Plus,
+  Lock,
   Smartphone,
   FolderDown,
   HelpCircle,
-  Clock,
   Sparkles
 } from 'lucide-react';
 
@@ -67,7 +66,7 @@ export const MobileUpload: React.FC = () => {
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const newFiles = Array.from(e.target.files);
-      
+
       const blockedExts = ['.exe', '.bat', '.cmd', '.sh', '.ps1', '.js', '.vbs', '.msi'];
       const validFiles = newFiles.filter((f) => {
         const ext = `.${f.name.split('.').pop()?.toLowerCase()}`;
@@ -120,38 +119,38 @@ export const MobileUpload: React.FC = () => {
 
   const getFileIcon = (filename: string) => {
     const ext = filename.split('.').pop()?.toLowerCase();
-    if (ext === 'pdf') return <FileText className="w-5 h-5 text-rose-600" />;
-    if (['jpg', 'jpeg', 'png', 'webp'].includes(ext || '')) return <ImageIcon className="w-5 h-5 text-indigo-600" />;
-    if (['doc', 'docx'].includes(ext || '')) return <FileText className="w-5 h-5 text-blue-600" />;
-    if (['ppt', 'pptx'].includes(ext || '')) return <FileSpreadsheet className="w-5 h-5 text-amber-600" />;
+    if (ext === 'pdf') return <FileText className="w-5 h-5 text-[#e63946]" />;
+    if (['jpg', 'jpeg', 'png', 'webp'].includes(ext || '')) return <ImageIcon className="w-5 h-5 text-amber-600" />;
+    if (['doc', 'docx'].includes(ext || '')) return <FileText className="w-5 h-5 text-sky-600" />;
+    if (['ppt', 'pptx'].includes(ext || '')) return <FileSpreadsheet className="w-5 h-5 text-orange-600" />;
     if (ext === 'txt') return <FileCode className="w-5 h-5 text-emerald-600" />;
-    return <File className="w-5 h-5 text-slate-500" />;
+    return <File className="w-5 h-5 text-[#5a4239]" />;
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-12 h-12 rounded-full border-4 border-brand-200 border-t-brand-600 animate-spin mb-4" />
-        <p className="font-semibold text-slate-700 text-sm">Connecting to PC Session...</p>
+      <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-12 h-12 rounded-full border-4 border-[#ffd166] border-t-[#e63946] animate-spin mb-4" />
+        <p className="font-bold text-[#2b1d19] text-sm">Connecting to ShinchanIt PC Session...</p>
       </div>
     );
   }
 
   if (initError || !session) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col">
+      <div className="min-h-screen flex flex-col">
         <Header isMobile />
         <main className="flex-1 max-w-md mx-auto px-4 py-12 flex items-center justify-center w-full">
-          <div className="bg-white rounded-2xl p-6 shadow-xl border border-slate-200 text-center w-full space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-100">
+          <div className="comic-card rounded-3xl p-6 text-center w-full space-y-4">
+            <div className="w-14 h-14 rounded-2xl bg-[#ffe4e6] text-[#e63946] flex items-center justify-center mx-auto border-2 border-[#2b1d19]">
               <AlertTriangle className="w-8 h-8" />
             </div>
-            <h2 className="text-xl font-extrabold text-slate-900">QR Code Expired</h2>
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <h2 className="text-xl font-display font-bold text-[#2b1d19]">QR Code Expired</h2>
+            <p className="text-xs font-bold text-[#5a4239] leading-relaxed">
               {initError || 'This QR token is no longer active.'}
             </p>
-            <div className="pt-2 text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">
-              Please check the college PC screen and scan the newly generated QR code.
+            <div className="pt-2 text-xs font-bold text-[#2b1d19] bg-[#fef3c7] p-3 rounded-xl border-2 border-[#2b1d19]">
+              Please check the PC screen and scan the newly generated QR code.
             </div>
           </div>
         </main>
@@ -159,32 +158,35 @@ export const MobileUpload: React.FC = () => {
     );
   }
 
-  const ACCEPT_TYPES = "application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/*,text/plain,.pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.txt";
+  const ACCEPT_TYPES =
+    'application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/*,text/plain,.pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.txt';
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col">
       <Header pcId={session.pcId} isMobile />
 
       <main className="flex-1 max-w-lg mx-auto px-4 py-6 w-full space-y-6">
         {/* Mobile Header Banner */}
-        <div className="bg-white rounded-2xl p-6 shadow-md border border-slate-200/80 text-center space-y-2">
-          <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
-            <Smartphone className="w-3.5 h-3.5" />
+        <div className="comic-card rounded-3xl p-6 text-center space-y-2">
+          <div className="inline-flex items-center space-x-2 px-3.5 py-1 rounded-full bg-[#d1fae5] text-[#2b1d19] border-2 border-[#2b1d19] text-xs font-extrabold">
+            <Smartphone className="w-3.5 h-3.5 text-emerald-700" />
             <span>Connected to PC</span>
           </div>
 
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Send Files to PC</h1>
-          <p className="text-xs text-slate-500">
-            Target PC: <strong className="text-slate-900">{session.pcId}</strong>
+          <h1 className="text-2xl font-display font-bold text-[#2b1d19] tracking-tight">
+            Send Files via ShinchanIt
+          </h1>
+          <p className="text-xs font-bold text-[#5a4239]">
+            Target PC: <strong className="text-[#e63946]">{session.pcId}</strong>
           </p>
         </div>
 
         {/* Upload Failure Alert Box */}
         {uploadError && (
-          <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-rose-700 text-xs space-y-1 animate-fade-in flex items-start space-x-3">
-            <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+          <div className="bg-[#ffe4e6] border-2 border-[#2b1d19] rounded-2xl p-4 text-[#9f1239] text-xs font-bold space-y-1 flex items-start space-x-3 shadow-comic-sm">
+            <AlertTriangle className="w-5 h-5 text-[#e63946] shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold block">Upload Error</span>
+              <span className="font-extrabold block">Upload Error</span>
               <span>{uploadError}</span>
             </div>
           </div>
@@ -192,11 +194,13 @@ export const MobileUpload: React.FC = () => {
 
         {/* Success Alert */}
         {uploadSuccess && (
-          <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 text-emerald-800 space-y-2 text-center animate-fade-in shadow-sm">
-            <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
-            <h3 className="font-extrabold text-base">Files successfully sent to PC ✓</h3>
-            <p className="text-xs text-emerald-700">
-              Your uploaded documents are now ready to print on <strong>{session.pcId}</strong>.
+          <div className="bg-[#d1fae5] border-2 border-[#2b1d19] rounded-3xl p-5 text-[#2b1d19] space-y-2 text-center shadow-comic">
+            <CheckCircle2 className="w-10 h-10 text-emerald-700 mx-auto" />
+            <h3 className="font-display font-bold text-lg">
+              Files beamed to PC! ({uploadedFiles.length})
+            </h3>
+            <p className="text-xs font-bold text-[#065f46]">
+              Your shared files & data are now available on <strong>{session.pcId}</strong>.
             </p>
           </div>
         )}
@@ -221,65 +225,62 @@ export const MobileUpload: React.FC = () => {
         />
 
         {/* Select Files & WhatsApp Shortcut Buttons */}
-        <div className="bg-white rounded-2xl p-6 shadow-md border border-slate-200/80 space-y-3 text-center">
-          {/* Main Select Files Label Trigger */}
+        <div className="comic-card rounded-3xl p-6 space-y-3 text-center">
           <label
             htmlFor="main-file-input"
-            className="w-full py-4 px-6 rounded-2xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-bold text-base shadow-lg shadow-brand-500/20 transition-all flex items-center justify-center space-x-2 cursor-pointer select-none"
+            className="w-full py-4 px-6 rounded-2xl bg-[#e63946] hover:bg-[#d62839] text-white font-display font-bold text-base comic-btn flex items-center justify-center space-x-2 cursor-pointer select-none"
           >
             <Plus className="w-5 h-5" />
-            <span>+ Select Files from Phone</span>
+            <span>Select Files from Phone</span>
           </label>
 
-          {/* WhatsApp Document Shortcut Label Trigger */}
           <label
             htmlFor="whatsapp-file-input"
-            className="w-full py-3.5 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center space-x-2 cursor-pointer select-none"
+            className="w-full py-3.5 px-6 rounded-2xl bg-[#ffd166] hover:bg-[#fbbf24] text-[#2b1d19] font-extrabold text-sm comic-btn flex items-center justify-center space-x-2 cursor-pointer select-none"
           >
             <FolderDown className="w-4 h-4" />
-            <span>📁 Pick File Received on WhatsApp</span>
+            <span>Pick File Downloaded from WhatsApp</span>
           </label>
 
-          {/* Quick Guide for WhatsApp Documents */}
           <div className="pt-2">
             <button
               onClick={() => setShowWaGuide(!showWaGuide)}
-              className="text-xs text-slate-600 hover:text-brand-600 font-semibold inline-flex items-center space-x-1"
+              className="text-xs text-[#2b1d19] hover:text-[#e63946] font-extrabold inline-flex items-center space-x-1"
             >
-              <HelpCircle className="w-3.5 h-3.5 text-emerald-600" />
-              <span>{showWaGuide ? 'Hide WhatsApp Tip' : '💡 How to find your WhatsApp document in 2 seconds?'}</span>
+              <HelpCircle className="w-3.5 h-3.5 text-emerald-700" />
+              <span>{showWaGuide ? 'Hide Tip' : 'How to find WhatsApp documents fast'}</span>
             </button>
 
             {showWaGuide && (
-              <div className="mt-3 p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 text-left text-xs text-slate-700 space-y-2 animate-fade-in">
-                <p className="font-extrabold text-emerald-950 flex items-center space-x-1">
-                  <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>2-Second WhatsApp File Retrieval:</span>
+              <div className="mt-3 p-4 rounded-2xl bg-[#fef3c7] border-2 border-[#2b1d19] text-left text-xs text-[#2b1d19] space-y-2">
+                <p className="font-extrabold flex items-center space-x-1">
+                  <Sparkles className="w-3.5 h-3.5 text-[#e63946]" />
+                  <span>Quick File Retrieval:</span>
                 </p>
-                <ol className="list-decimal list-inside space-y-1.5 text-[11px] text-slate-700 leading-relaxed">
-                  <li>Tap the green <strong>"📁 Pick File Received on WhatsApp"</strong> button above.</li>
-                  <li>When the file picker opens, tap <strong>"Recent"</strong> or <strong>"Documents"</strong> at the top.</li>
-                  <li>Your downloaded WhatsApp PDF/Doc will be right at the top of the list!</li>
+                <ol className="list-decimal list-inside space-y-1 text-[11px] font-bold text-[#5a4239] leading-relaxed">
+                  <li>Tap the yellow <strong>"Pick File Downloaded from WhatsApp"</strong> button above.</li>
+                  <li>Choose <strong>Recent</strong> or <strong>Documents</strong> at the top of the picker.</li>
+                  <li>Or use the <strong>WhatsApp Bot</strong> tab on the PC screen to forward directly in chat!</li>
                 </ol>
               </div>
             )}
           </div>
 
-          <p className="text-[11px] text-slate-400 font-medium pt-1">
-            Supported formats: PDF, DOC, DOCX, PPT, PPTX, JPG, PNG, WEBP, TXT
+          <p className="text-[11px] text-[#5a4239] font-bold pt-1">
+            Supported: PDF, DOC, DOCX, PPT, PPTX, JPG, PNG, WEBP, TXT
           </p>
         </div>
 
         {/* Queue of Selected Files */}
         {selectedFiles.length > 0 && (
-          <div className="bg-white rounded-2xl p-5 shadow-md border border-slate-200/80 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-bold text-slate-900 text-sm">
+          <div className="comic-card rounded-3xl p-5 space-y-4">
+            <div className="flex items-center justify-between border-b-2 border-[#2b1d19]/15 pb-3">
+              <h3 className="font-display font-bold text-[#2b1d19] text-base">
                 Selected Files ({selectedFiles.length})
               </h3>
               <button
                 onClick={() => setSelectedFiles([])}
-                className="text-xs text-rose-600 hover:underline font-semibold"
+                className="text-xs text-[#e63946] hover:underline font-extrabold"
               >
                 Clear all
               </button>
@@ -289,17 +290,17 @@ export const MobileUpload: React.FC = () => {
               {selectedFiles.map((file, idx) => (
                 <div
                   key={idx}
-                  className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                  className="flex items-center justify-between p-3 rounded-2xl bg-[#fff8e7] border-2 border-[#2b1d19] text-xs"
                 >
                   <div className="flex items-center space-x-3 min-w-0 pr-2">
-                    <div className="p-2 rounded-lg bg-white border border-slate-200 shrink-0">
+                    <div className="p-2 rounded-xl bg-white border-2 border-[#2b1d19] shrink-0">
                       {getFileIcon(file.name)}
                     </div>
                     <div className="min-w-0">
-                      <p className="font-semibold text-slate-900 truncate" title={file.name}>
+                      <p className="font-extrabold text-[#2b1d19] truncate" title={file.name}>
                         {file.name}
                       </p>
-                      <p className="text-[10px] text-slate-400 font-mono">
+                      <p className="text-[10px] text-[#5a4239] font-mono font-bold">
                         {formatFileSize(file.size)}
                       </p>
                     </div>
@@ -308,7 +309,7 @@ export const MobileUpload: React.FC = () => {
                   <button
                     onClick={() => handleRemoveFile(idx)}
                     disabled={uploading}
-                    className="p-1 rounded-lg text-slate-400 hover:text-rose-600 transition-colors"
+                    className="p-1.5 rounded-lg text-[#5a4239] hover:text-[#e63946] transition-colors"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -316,42 +317,40 @@ export const MobileUpload: React.FC = () => {
               ))}
             </div>
 
-            {/* Upload Progress Bar */}
             {uploading && (
               <div className="space-y-2 pt-2">
-                <div className="flex justify-between text-xs font-semibold text-slate-700">
-                  <span>Uploading to PC...</span>
+                <div className="flex justify-between text-xs font-extrabold text-[#2b1d19]">
+                  <span>Beaming to PC...</span>
                   <span>{uploadProgress}%</span>
                 </div>
-                <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div className="w-full h-3 bg-[#fef3c7] rounded-full overflow-hidden border-2 border-[#2b1d19]">
                   <div
-                    className="h-full bg-brand-600 transition-all duration-300 rounded-full"
+                    className="h-full bg-[#e63946] transition-all duration-300"
                     style={{ width: `${uploadProgress}%` }}
                   />
                 </div>
               </div>
             )}
 
-            {/* Upload CTA */}
             <button
               onClick={handleUpload}
               disabled={uploading}
-              className="w-full py-3.5 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center space-x-2 active:scale-95 disabled:opacity-50"
+              className="w-full py-3.5 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-base comic-btn flex items-center justify-center space-x-2 disabled:opacity-50"
             >
-              <UploadCloud className="w-4 h-4" />
+              <UploadCloud className="w-5 h-5" />
               <span>{uploading ? 'Transferring Files...' : 'Upload Files to PC'}</span>
             </button>
           </div>
         )}
 
         {/* Mobile Security Footer */}
-        <div className="bg-slate-900 text-slate-200 rounded-2xl p-5 text-xs space-y-2 shadow-lg border border-slate-800">
-          <div className="flex items-center space-x-2 text-emerald-400 font-bold">
+        <div className="bg-[#2b1d19] text-[#fff8e7] rounded-3xl p-5 text-xs space-y-2 border-2 border-[#2b1d19] shadow-[0_4px_0_#e63946]">
+          <div className="flex items-center space-x-2 text-[#ffd166] font-extrabold">
             <Lock className="w-4 h-4" />
-            <span>Privacy Guaranteed</span>
+            <span>Shiro-Guarded Privacy</span>
           </div>
-          <p className="text-[11px] text-slate-400 leading-relaxed">
-            No personal account or WhatsApp login required. Files are sent securely over an encrypted session and auto-deleted once printed.
+          <p className="text-[11px] text-[#e7ceb5] leading-relaxed font-semibold">
+            No personal account or WhatsApp login on the lab PC. Shared files and data stay inside this temporary session and auto-delete when you finish.
           </p>
         </div>
       </main>

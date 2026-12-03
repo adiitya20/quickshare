@@ -21,4 +21,11 @@ export const config = {
   cleanupIntervalSeconds: parseInt(process.env.CLEANUP_INTERVAL_SECONDS || '30', 10),
   whatsappBotNumber: process.env.WHATSAPP_BOT_NUMBER || '+14155238886',
   whatsappSandboxKeyword: process.env.WHATSAPP_SANDBOX_KEYWORD || '',
+  whatsappVerifyToken: process.env.WHATSAPP_VERIFY_TOKEN || 'qrshareit-whatsapp-verify',
+  whatsappMetaAccessToken: process.env.WHATSAPP_META_ACCESS_TOKEN || '',
+  whatsappMetaPhoneNumberId: process.env.WHATSAPP_META_PHONE_NUMBER_ID || '',
+  whatsappMetaAppSecret: process.env.WHATSAPP_META_APP_SECRET || '',
+  twilioAccountSid: process.env.TWILIO_ACCOUNT_SID || '',
+  twilioAuthToken: process.env.TWILIO_AUTH_TOKEN || '',
+  whatsappBridgeSecret: process.env.WHATSAPP_BRIDGE_SECRET || '',
 };

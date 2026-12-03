@@ -8,6 +8,8 @@ export interface SessionRecord {
   created_at: string;
   expires_at: string;
   status: SessionStatus;
+  paired_phone?: string | null;
+  paired_at?: string | null;
 }
 
 export interface FileRecord {
@@ -40,6 +42,10 @@ export interface SessionInfoResponse {
   sessionId: string;
   pcId: string;
   pin: string;
+  whatsappUrl?: string;
+  whatsappBotNumber?: string;
+  pairedPhoneMasked?: string | null;
+  whatsappLinked?: boolean;
   expiresAt: string;
   status: SessionStatus;
   isExpired: boolean;
@@ -58,7 +64,8 @@ export interface FileItem {
 
 export interface SocketEvents {
   join_pc_session: (data: { token: string }) => void;
-  phone_connected: (data: { pcId: string; timestamp: string }) => void;
+  phone_connected: (data: { pcId: string; timestamp: string; pairedPhoneMasked?: string | null; via?: 'web' | 'whatsapp' }) => void;
+  phone_disconnected: (data: { pcId: string; timestamp: string; reason?: string }) => void;
   files_received: (data: { files: FileItem[]; totalFiles: number }) => void;
   session_expired: (data: { reason: string }) => void;
   session_closed: (data: { reason: string }) => void;

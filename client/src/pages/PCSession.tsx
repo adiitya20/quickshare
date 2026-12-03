@@ -8,6 +8,7 @@ import {
   createSession, 
   getSessionInfo,
   regenerateSession, 
+  unpairWhatsappSession,
   deleteSingleFile, 
   deleteAllFiles 
 } from '../services/api.js';
@@ -18,20 +19,22 @@ export const PCSession: React.FC = () => {
   const [session, setSession] = useState<SessionData | null>(null);
   const [status, setStatus] = useState<SessionStatus>('WAITING');
   const [files, setFiles] = useState<FileItem[]>([]);
+  const [whatsappLinked, setWhatsappLinked] = useState<boolean>(false);
+  const [pairedPhoneMasked, setPairedPhoneMasked] = useState<string | null>(null);
   const [previewFile, setPreviewFile] = useState<FileItem | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [isRefreshingFiles, setIsRefreshingFiles] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Initialize a fresh PC Session every time the page loads/mounts
   const initSession = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      // Create a fresh unique session
       const data = await createSession();
       setSession(data);
       setStatus(data.status || 'WAITING');
+      setWhatsappLinked(Boolean(data.whatsappLinked));
+      setPairedPhoneMasked(data.pairedPhoneMasked ?? null);
       setFiles([]);
       joinPCSessionRoom(data.token);
     } catch (err: any) {
@@ -45,14 +48,26 @@ export const PCSession: React.FC = () => {
     initSession();
   }, [initSession]);
 
-  // Setup Socket listeners for instant local WebSocket sync
+  // Socket.io real-time sync
   useEffect(() => {
     if (!session) return;
 
     const socket = getSocket();
 
-    const handlePhoneConnected = (data: { pcId: string }) => {
+    const handlePhoneConnected = (data: { pcId: string; pairedPhoneMasked?: string | null; via?: 'web' | 'whatsapp' }) => {
       setStatus((prev) => (prev === 'WAITING' ? 'CONNECTED' : prev));
+      if (data.via === 'whatsapp' || data.pairedPhoneMasked) {
+        setWhatsappLinked(true);
+        if (data.pairedPhoneMasked) {
+          setPairedPhoneMasked(data.pairedPhoneMasked);
+        }
+      }
+    };
+
+    const handlePhoneDisconnected = () => {
+      setWhatsappLinked(false);
+      setPairedPhoneMasked(null);
+      setStatus((prev) => (files.length === 0 && prev === 'CONNECTED' ? 'WAITING' : prev));
     };
 
     const handleFilesReceived = (data: { files: FileItem[]; totalFiles: number }) => {
@@ -66,13 +81,18 @@ export const PCSession: React.FC = () => {
 
     const handleSessionExpired = () => {
       setStatus('EXPIRED');
+      setWhatsappLinked(false);
+      setPairedPhoneMasked(null);
     };
 
     const handleSessionClosed = () => {
       setStatus('CLOSED');
+      setWhatsappLinked(false);
+      setPairedPhoneMasked(null);
     };
 
     socket.on('phone_connected', handlePhoneConnected);
+    socket.on('phone_disconnected', handlePhoneDisconnected);
     socket.on('files_received', handleFilesReceived);
     socket.on('file_deleted', handleFileDeleted);
     socket.on('session_expired', handleSessionExpired);
@@ -80,14 +100,15 @@ export const PCSession: React.FC = () => {
 
     return () => {
       socket.off('phone_connected', handlePhoneConnected);
+      socket.off('phone_disconnected', handlePhoneDisconnected);
       socket.off('files_received', handleFilesReceived);
       socket.off('file_deleted', handleFileDeleted);
       socket.off('session_expired', handleSessionExpired);
       socket.off('session_closed', handleSessionClosed);
     };
-  }, [session]);
+  }, [session, files.length]);
 
-  // Real-time polling fallback for Vercel Serverless Function compatibility (polls every 2 seconds)
+  // 2-second polling fallback for serverless deployments
   useEffect(() => {
     if (!session || status === 'EXPIRED' || status === 'CLOSED') return;
 
@@ -106,16 +127,17 @@ export const PCSession: React.FC = () => {
           if (updated.status && updated.status !== status) {
             setStatus(updated.status);
           }
+          setWhatsappLinked(Boolean(updated.whatsappLinked));
+          setPairedPhoneMasked(updated.pairedPhoneMasked ?? null);
         }
       } catch (e) {
-        // Quietly ignore network glitches during background polling
+        // Ignore transient polling errors
       }
     }, 2000);
 
     return () => clearInterval(pollInterval);
   }, [session, status]);
 
-  // Dedicated Refresh Handler for Received Files Section Only (without reloading page or changing QR)
   const handleManualRefreshFiles = async () => {
     if (!session) return;
     setIsRefreshingFiles(true);
@@ -128,6 +150,8 @@ export const PCSession: React.FC = () => {
         if (updated.status && updated.status !== status) {
           setStatus(updated.status);
         }
+        setWhatsappLinked(Boolean(updated.whatsappLinked));
+        setPairedPhoneMasked(updated.pairedPhoneMasked ?? null);
       }
     } catch (err: any) {
       console.error('Manual file refresh error:', err);
@@ -143,12 +167,28 @@ export const PCSession: React.FC = () => {
       const data = await regenerateSession(session.token);
       setSession(data);
       setStatus('WAITING');
+      setWhatsappLinked(false);
+      setPairedPhoneMasked(null);
       setFiles([]);
       joinPCSessionRoom(data.token);
     } catch (err: any) {
       setError(err.message || 'Failed to regenerate session');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleUnpairWhatsapp = async () => {
+    if (!session) return;
+    try {
+      const res = await unpairWhatsappSession(session.token);
+      setWhatsappLinked(false);
+      setPairedPhoneMasked(null);
+      if (res.status) {
+        setStatus(res.status as SessionStatus);
+      }
+    } catch (err: any) {
+      alert(err.message || 'Failed to disconnect WhatsApp phone');
     }
   };
 
@@ -167,55 +207,47 @@ export const PCSession: React.FC = () => {
     try {
       await deleteAllFiles(session.token);
       setFiles([]);
-      setStatus('CONNECTED');
+      setStatus(whatsappLinked ? 'CONNECTED' : 'WAITING');
     } catch (err: any) {
       alert(err.message || 'Failed to delete all files');
     }
   };
 
-  const handlePrintFile = (file: FileItem) => {
-    const ext = file.originalName.split('.').pop()?.toLowerCase();
-    const isPrintableDirectly = file.mimeType.includes('pdf') || file.mimeType.includes('image') || file.mimeType.includes('text') || ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'txt'].includes(ext || '');
-
-    if (isPrintableDirectly) {
-      const printWindow = window.open(file.previewUrl, '_blank');
-      if (printWindow) {
-        printWindow.focus();
-        setTimeout(() => {
-          printWindow.print();
-        }, 500);
-      } else {
-        setPreviewFile(file);
-      }
-    } else {
-      setPreviewFile(file);
-    }
+  const handleDownloadFile = (file: FileItem) => {
+    const link = document.createElement('a');
+    link.href = file.downloadUrl;
+    link.download = file.originalName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
-  const handlePrintAll = () => {
+  const handleDownloadFirst = () => {
     if (files.length === 0) return;
-    handlePrintFile(files[0]);
+    handleDownloadFile(files[0]);
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col">
       <Header pcId={session?.pcId} />
 
       <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-8">
         {error && (
-          <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium">
+          <div className="p-4 rounded-2xl bg-[#ffe4e6] border-2 border-[#2b1d19] shadow-comic-sm text-[#9f1239] text-sm font-bold">
             {error}
           </div>
         )}
 
         {/* Main Dashboard Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Column: Large QR Display */}
+          {/* Left Column: QR & WhatsApp Gateway */}
           <div className="lg:col-span-5">
             {loading || !session ? (
-              <div className="bg-white rounded-2xl p-12 shadow-xl border border-slate-200 text-center flex flex-col items-center justify-center min-h-[420px]">
-                <div className="w-12 h-12 rounded-full border-4 border-brand-200 border-t-brand-600 animate-spin mb-4" />
-                <p className="text-sm font-semibold text-slate-600">Generating Secure Unique QR Session...</p>
+              <div className="comic-card rounded-3xl p-12 text-center flex flex-col items-center justify-center min-h-[440px]">
+                <div className="w-12 h-12 rounded-full border-4 border-[#ffd166] border-t-[#e63946] animate-spin mb-4" />
+                <p className="text-sm font-bold text-[#5a4239]">
+                  Summoning ShinchanIt PC Session...
+                </p>
               </div>
             ) : (
               <QRDisplay
@@ -223,10 +255,15 @@ export const PCSession: React.FC = () => {
                 pcId={session.pcId}
                 pin={session.pin}
                 whatsappUrl={session.whatsappUrl}
+                whatsappBotNumber={session.whatsappBotNumber}
+                whatsappLinked={whatsappLinked}
+                pairedPhoneMasked={pairedPhoneMasked}
                 expiresAt={session.expiresAt}
                 status={status}
                 receivedCount={files.length}
                 onRegenerate={handleRegenerate}
+                onUnpairWhatsapp={handleUnpairWhatsapp}
+                onRefreshSession={handleManualRefreshFiles}
               />
             )}
           </div>
@@ -236,9 +273,9 @@ export const PCSession: React.FC = () => {
             <FileList
               files={files}
               onPreview={(f) => setPreviewFile(f)}
-              onPrint={handlePrintFile}
+              onDownload={handleDownloadFile}
               onDelete={handleDeleteFile}
-              onPrintAll={handlePrintAll}
+              onOpenFirst={handleDownloadFirst}
               onDeleteAll={handleDeleteAll}
               onRefresh={handleManualRefreshFiles}
               isRefreshing={isRefreshingFiles}
@@ -254,7 +291,7 @@ export const PCSession: React.FC = () => {
       <FilePreviewModal
         file={previewFile}
         onClose={() => setPreviewFile(null)}
-        onPrint={handlePrintFile}
+        onDownload={handleDownloadFile}
       />
     </div>
   );

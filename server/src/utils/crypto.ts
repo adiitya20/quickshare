@@ -11,10 +11,10 @@ export interface TokenPayload {
 }
 
 /**
- * Generate a 4-digit numeric PIN for WhatsApp session connection
+ * Generate a 6-digit numeric PIN for WhatsApp session connection
  */
 export function generateNumericPin(): string {
-  return Math.floor(1000 + Math.random() * 9000).toString();
+  return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
 /**

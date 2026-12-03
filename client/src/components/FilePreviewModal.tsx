@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { FileItem } from '../types/index.js';
-import { X, Printer, Download, FileText, Image as ImageIcon, FileCode, AlertCircle } from 'lucide-react';
+import { X, Download, Copy, Check, FileText, Image as ImageIcon, FileCode, AlertCircle } from 'lucide-react';
 
 interface FilePreviewModalProps {
   file: FileItem | null;
   onClose: () => void;
-  onPrint: (file: FileItem) => void;
+  onDownload: (file: FileItem) => void;
 }
 
-export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClose, onPrint }) => {
+export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClose, onDownload }) => {
   const [textContent, setTextContent] = useState<string | null>(null);
   const [loadingText, setLoadingText] = useState<boolean>(false);
+  const [copiedText, setCopiedText] = useState<boolean>(false);
 
   useEffect(() => {
     if (file && (file.mimeType.includes('text') || file.originalName.endsWith('.txt'))) {
@@ -28,6 +29,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
     } else {
       setTextContent(null);
     }
+    setCopiedText(false);
   }, [file]);
 
   if (!file) return null;
@@ -38,64 +40,57 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
   const isText = file.mimeType.includes('text') || ext === 'txt';
   const isOfficeDoc = ['doc', 'docx', 'ppt', 'pptx'].includes(ext || '');
 
-  const handleNativePrint = () => {
-    if (isPdf || isImage || isText) {
-      // Open hidden print frame or print window
-      const printWin = window.open(file.previewUrl, '_blank');
-      if (printWin) {
-        printWin.focus();
-        setTimeout(() => {
-          printWin.print();
-        }, 500);
-      } else {
-        onPrint(file);
-      }
-    } else {
-      onPrint(file);
-    }
+  const handleCopyText = () => {
+    if (!textContent) return;
+    navigator.clipboard.writeText(textContent);
+    setCopiedText(true);
+    setTimeout(() => setCopiedText(false), 2000);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#2b1d19]/80 backdrop-blur-sm">
+      <div className="comic-card rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
         {/* Modal Header */}
-        <div className="p-4 sm:p-6 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div className="p-4 sm:p-5 border-b-2 border-[#2b1d19] flex items-center justify-between bg-[#fef3c7]">
           <div className="flex items-center space-x-3 min-w-0">
-            <div className="p-2 rounded-xl bg-brand-50 text-brand-600 border border-brand-100 shrink-0">
-              {isPdf && <FileText className="w-6 h-6 text-rose-600" />}
-              {isImage && <ImageIcon className="w-6 h-6 text-indigo-600" />}
+            <div className="p-2 rounded-xl bg-white border-2 border-[#2b1d19] shrink-0">
+              {isPdf && <FileText className="w-6 h-6 text-[#e63946]" />}
+              {isImage && <ImageIcon className="w-6 h-6 text-amber-600" />}
               {isText && <FileCode className="w-6 h-6 text-emerald-600" />}
-              {isOfficeDoc && <FileText className="w-6 h-6 text-blue-600" />}
+              {isOfficeDoc && <FileText className="w-6 h-6 text-sky-600" />}
             </div>
             <div className="min-w-0">
-              <h3 className="font-bold text-slate-900 text-base sm:text-lg truncate">{file.originalName}</h3>
-              <p className="text-xs text-slate-500">
+              <h3 className="font-display font-bold text-[#2b1d19] text-base sm:text-lg truncate">
+                {file.originalName}
+              </h3>
+              <p className="text-xs font-bold text-[#5a4239]">
                 {(file.size / (1024 * 1024)).toFixed(2)} MB • {file.mimeType}
               </p>
             </div>
           </div>
 
           <div className="flex items-center space-x-2 shrink-0">
-            <button
-              onClick={handleNativePrint}
-              className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shadow-md transition-all active:scale-95"
-            >
-              <Printer className="w-4 h-4" />
-              <span>Print File</span>
-            </button>
+            {isText && textContent && (
+              <button
+                onClick={handleCopyText}
+                className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-[#ffd166] hover:bg-[#fbbf24] text-[#2b1d19] font-extrabold text-xs comic-btn"
+              >
+                {copiedText ? <Check className="w-4 h-4 text-emerald-700" /> : <Copy className="w-4 h-4" />}
+                <span>{copiedText ? 'Copied!' : 'Copy Data'}</span>
+              </button>
+            )}
 
-            <a
-              href={file.downloadUrl}
-              download={file.originalName}
-              className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-colors"
-              title="Download to PC"
+            <button
+              onClick={() => onDownload(file)}
+              className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-[#e63946] hover:bg-[#d62839] text-white font-extrabold text-xs comic-btn"
             >
               <Download className="w-4 h-4" />
-            </a>
+              <span>Download</span>
+            </button>
 
             <button
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+              className="p-2 rounded-xl text-[#2b1d19] hover:bg-[#ffe4e6] border-2 border-transparent hover:border-[#2b1d19] transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -103,11 +98,11 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
         </div>
 
         {/* Modal Body Preview Area */}
-        <div className="flex-1 bg-slate-900 overflow-auto p-4 flex items-center justify-center min-h-[400px]">
+        <div className="flex-1 bg-[#2b1d19] overflow-auto p-4 flex items-center justify-center min-h-[400px]">
           {isPdf && (
             <iframe
               src={`${file.previewUrl}#toolbar=1`}
-              className="w-full h-[65vh] rounded-lg border-0 shadow-lg"
+              className="w-full h-[65vh] rounded-xl border-2 border-[#ffd166] shadow-lg bg-white"
               title={file.originalName}
             />
           )}
@@ -117,16 +112,16 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
               <img
                 src={file.previewUrl}
                 alt={file.originalName}
-                className="max-h-[65vh] max-w-full object-contain rounded-lg shadow-xl"
+                className="max-h-[65vh] max-w-full object-contain rounded-xl border-2 border-[#ffd166] shadow-xl"
               />
             </div>
           )}
 
           {isText && (
-            <div className="w-full h-[65vh] bg-slate-950 text-slate-100 p-6 rounded-lg font-mono text-xs overflow-auto border border-slate-800 leading-relaxed">
+            <div className="w-full h-[65vh] bg-[#1e1411] text-[#fff8e7] p-6 rounded-xl font-mono text-xs overflow-auto border-2 border-[#ffd166] leading-relaxed">
               {loadingText ? (
-                <div className="flex items-center justify-center h-full text-slate-400">
-                  Loading text content...
+                <div className="flex items-center justify-center h-full text-[#ffd166]">
+                  Loading shared text data...
                 </div>
               ) : (
                 <pre className="whitespace-pre-wrap font-mono">{textContent}</pre>
@@ -135,17 +130,17 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
           )}
 
           {isOfficeDoc && (
-            <div className="bg-slate-800 text-slate-100 p-8 rounded-2xl max-w-md text-center border border-slate-700 shadow-2xl">
-              <AlertCircle className="w-12 h-12 text-amber-400 mx-auto mb-4" />
-              <h4 className="font-bold text-lg mb-2">Office Document Preview</h4>
-              <p className="text-xs text-slate-300 mb-6 leading-relaxed">
-                Word and PowerPoint files require Microsoft Office or a desktop app to print directly. You can download the file to this PC or open it in your browser.
+            <div className="bg-[#3d2923] text-[#fff8e7] p-8 rounded-2xl max-w-md text-center border-2 border-[#ffd166] shadow-2xl">
+              <AlertCircle className="w-12 h-12 text-[#ffd166] mx-auto mb-4" />
+              <h4 className="font-display font-bold text-lg mb-2">Office Document Ready</h4>
+              <p className="text-xs text-[#f5dec3] mb-6 leading-relaxed">
+                Word and PowerPoint files open in your desktop app. Download the file directly to this PC.
               </p>
               <div className="flex justify-center space-x-3">
                 <a
                   href={file.downloadUrl}
                   download={file.originalName}
-                  className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shadow-lg transition-transform active:scale-95"
+                  className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-[#e63946] hover:bg-[#d62839] text-white font-extrabold text-xs comic-btn"
                 >
                   <Download className="w-4 h-4" />
                   <span>Download File to PC</span>
@@ -156,11 +151,11 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
         </div>
 
         {/* Footer */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
-          <span>Click "Print File" to open the system printer selection dialog.</span>
+        <div className="p-4 bg-[#fff8e7] border-t-2 border-[#2b1d19] flex items-center justify-between text-xs font-bold text-[#5a4239]">
+          <span>Preview, copy text data, or download shared files directly to this PC.</span>
           <button
             onClick={onClose}
-            className="font-semibold text-slate-700 hover:text-slate-900"
+            className="font-extrabold text-[#2b1d19] hover:text-[#e63946]"
           >
             Close Preview
           </button>

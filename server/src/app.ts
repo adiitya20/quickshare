@@ -23,11 +23,18 @@ app.use(
   })
 );
 
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(
+  express.json({
+    limit: '30mb',
+    verify: (req: any, _res, buf) => {
+      req.rawBody = buf;
+    }
+  })
+);
+app.use(express.urlencoded({ extended: true, limit: '30mb' }));
 
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', service: 'QrShareIt API', timestamp: new Date().toISOString() });
+  res.json({ status: 'ok', service: 'ShinchanIt API', timestamp: new Date().toISOString() });
 });
 
 app.use('/api/sessions', sessionRoutes);

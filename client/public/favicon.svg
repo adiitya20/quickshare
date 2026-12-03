@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="#FFD166" stroke="#2B1D19" stroke-width="6"/>
+  <!-- Red Shirt -->
+  <path d="M28 116 C28 90, 44 80, 64 80 C84 80, 100 90, 100 116 Z" fill="#E63946" stroke="#2B1D19" stroke-width="5"/>
+  <!-- Head -->
+  <path d="M38 42 C34 42, 30 50, 34 58 C34 72, 46 84, 66 84 C84 84, 96 72, 96 56 C96 36, 82 26, 64 26 C48 26, 38 34, 38 42 Z" fill="#FFE0C2" stroke="#2B1D19" stroke-width="5"/>
+  <!-- Hair -->
+  <path d="M37 46 C36 30, 50 22, 66 22 C84 22, 96 34, 96 50 C92 40, 82 36, 70 36 C56 36, 44 40, 37 46 Z" fill="#2B1D19"/>
+  <!-- Iconic Thick Eyebrows -->
+  <path d="M46 46 Q53 39 60 46" fill="none" stroke="#2B1D19" stroke-width="6" stroke-linecap="round"/>
+  <path d="M68 46 Q75 39 82 46" fill="none" stroke="#2B1D19" stroke-width="6" stroke-linecap="round"/>
+  <!-- Eyes -->
+  <circle cx="53" cy="54" r="4" fill="#2B1D19"/>
+  <circle cx="75" cy="54" r="4" fill="#2B1D19"/>
+  <!-- Rosy Cheeks -->
+  <ellipse cx="44" cy="64" rx="6" ry="3.5" fill="#FF8FA3" opacity="0.75"/>
+  <ellipse cx="83" cy="64" rx="6" ry="3.5" fill="#FF8FA3" opacity="0.75"/>
+  <!-- Happy Smile -->
+  <path d="M57 68 Q64 78 72 68 Z" fill="#C94A5A" stroke="#2B1D19" stroke-width="3" stroke-linejoin="round"/>
+</svg>

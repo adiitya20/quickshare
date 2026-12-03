@@ -1,4 +1,4 @@
-import { SessionData, FileItem } from '../types/index.js';
+import { SessionData, FileItem, SimulateWhatsappPayload, SimulateWhatsappResponse } from '../types/index.js';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -79,7 +79,10 @@ export async function uploadFiles(
     const fileId = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
     const totalChunks = Math.ceil(file.size / CHUNK_SIZE) || 1;
 
-    for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+    let nextChunk = 0;
+    const sendChunks = async () => {
+    while (nextChunk < totalChunks) {
+      const chunkIndex = nextChunk++;
       const start = chunkIndex * CHUNK_SIZE;
       const end = Math.min(file.size, start + CHUNK_SIZE);
       const chunkBlob = file.slice(start, end);
@@ -115,6 +118,8 @@ export async function uploadFiles(
         if (resData.totalFiles) lastTotalFilesCount = resData.totalFiles;
       }
     }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, totalChunks) }, () => sendChunks()));
   }
 
   if (onProgress) onProgress(100);
@@ -126,24 +131,45 @@ export async function uploadFiles(
   };
 }
 
-export async function simulateWhatsappForward(
-  pin: string,
-  fileName: string,
-  textContent?: string,
-  fileBase64?: string
-): Promise<{ success: boolean; message: string }> {
-  const response = await fetch(`${API_BASE}/whatsapp/simulate`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ pin, fileName, textContent, fileBase64 })
+export async function unpairWhatsappSession(
+  token: string
+): Promise<{ success: boolean; status: string; whatsappLinked: boolean; pairedPhoneMasked: string | null }> {
+  const encodedToken = encodeURIComponent(token);
+  const response = await fetch(`${API_BASE}/sessions/${encodedToken}/unpair`, {
+    method: 'POST'
   });
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error || 'WhatsApp forward failed');
+    throw new Error(errorData.error || 'Failed to disconnect WhatsApp phone');
   }
 
   return response.json();
+}
+
+export async function simulateWhatsappForward(
+  payload: SimulateWhatsappPayload | string,
+  fileName?: string,
+  textContent?: string,
+  fileBase64?: string
+): Promise<SimulateWhatsappResponse> {
+  const body: SimulateWhatsappPayload =
+    typeof payload === 'string'
+      ? { pin: payload, fileName, textContent, fileBase64 }
+      : payload;
+
+  const response = await fetch(`${API_BASE}/whatsapp/simulate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error || data.replyText || 'WhatsApp forward failed');
+  }
+
+  return data;
 }
 
 export async function deleteSingleFile(fileId: string): Promise<void> {

@@ -7,7 +7,7 @@ import { createSession } from '../services/sessionService.js';
 
 const request = supertest(app);
 
-describe('QrShareIt API & Security Integration Tests', () => {
+describe('ShinchanIt API & Security Integration Tests', () => {
   beforeAll(() => {
     initDatabase();
   });
@@ -20,6 +20,7 @@ describe('QrShareIt API & Security Integration Tests', () => {
     const res = await request.get('/api/health');
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('ok');
+    expect(res.body.service).toBe('ShinchanIt API');
   });
 
   it('2. POST /api/sessions should create session with signed crypto capability token & QR URL', async () => {
@@ -96,5 +97,150 @@ describe('QrShareIt API & Security Integration Tests', () => {
     const checkRes = await request.get(`/api/sessions/${encodeURIComponent(rawToken)}`);
     expect(checkRes.body.status).toBe('EXPIRED');
     expect(checkRes.body.isExpired).toBe(true);
+  });
+
+  it('7. Multi-PC & Multi-User WhatsApp pairing, file routing, isolation, and unpairing', async () => {
+    const pcARes = await request.post('/api/sessions').send({ pcId: 'LAB-PC-A' });
+    const pcBRes = await request.post('/api/sessions').send({ pcId: 'LAB-PC-B' });
+    const pcCRes = await request.post('/api/sessions').send({ pcId: 'LAB-PC-C' });
+
+    const pinA = pcARes.body.pin;
+    const tokenA = pcARes.body.token;
+    const pinB = pcBRes.body.pin;
+    const tokenB = pcBRes.body.token;
+    const pinC = pcCRes.body.pin;
+    const tokenC = pcCRes.body.token;
+
+    const studentAPhone = '+919876543210';
+    const studentBPhone = '+919999900001';
+
+    // Student A pairs with PC-A
+    const pairARes = await request.post('/api/whatsapp/simulate').send({
+      fromPhone: studentAPhone,
+      message: `PAIR ${pinA}`
+    });
+    expect(pairARes.status).toBe(200);
+    expect(pairARes.body.action).toBe('PAIRED');
+    expect(pairARes.body.pcId).toBe('LAB-PC-A');
+    expect(pairARes.body.pairedPhoneMasked).toBe('••••3210');
+
+    // Verify PC-A shows linked status
+    const infoA = await request.get(`/api/sessions/${encodeURIComponent(tokenA)}`);
+    expect(infoA.body.whatsappLinked).toBe(true);
+    expect(infoA.body.pairedPhoneMasked).toBe('••••3210');
+
+    // Student B cannot hijack PC-A while Student A is paired
+    const hijackRes = await request.post('/api/whatsapp/simulate').send({
+      fromPhone: studentBPhone,
+      message: `PAIR ${pinA}`
+    });
+    expect(hijackRes.status).toBe(409);
+
+    // Student B pairs with PC-B
+    const pairBRes = await request.post('/api/whatsapp/simulate').send({
+      fromPhone: studentBPhone,
+      message: `PAIR ${pinB}`
+    });
+    expect(pairBRes.status).toBe(200);
+    expect(pairBRes.body.pcId).toBe('LAB-PC-B');
+
+    // Student A forwards a PDF without passing PIN again
+    const fileARes = await request.post('/api/whatsapp/simulate').send({
+      fromPhone: studentAPhone,
+      fileName: 'Shinchan_Notes.pdf',
+      mimeType: 'application/pdf',
+      fileBase64: Buffer.from('%PDF-1.4 Student A Notes').toString('base64')
+    });
+    expect(fileARes.status).toBe(201);
+    expect(fileARes.body.pcId).toBe('LAB-PC-A');
+    expect(fileARes.body.file.originalName).toBe('Shinchan_Notes.pdf');
+
+    // Student B forwards an image without passing PIN again
+    const fileBRes = await request.post('/api/whatsapp/simulate').send({
+      fromPhone: studentBPhone,
+      mimeType: 'image/png',
+      fileBase64: Buffer.from('fake-png-bytes').toString('base64')
+    });
+    expect(fileBRes.status).toBe(201);
+    expect(fileBRes.body.pcId).toBe('LAB-PC-B');
+
+    // Verify strict session isolation between PC-A and PC-B
+    const checkA = await request.get(`/api/sessions/${encodeURIComponent(tokenA)}`);
+    const checkB = await request.get(`/api/sessions/${encodeURIComponent(tokenB)}`);
+    expect(checkA.body.files.length).toBe(1);
+    expect(checkA.body.files[0].originalName).toBe('Shinchan_Notes.pdf');
+    expect(checkB.body.files.length).toBe(1);
+    expect(checkB.body.files[0].originalName).toMatch(/\.png$/);
+
+    // Blocked executable via WhatsApp must fail
+    const badFileRes = await request.post('/api/whatsapp/simulate').send({
+      fromPhone: studentAPhone,
+      fileName: 'virus.exe',
+      mimeType: 'application/octet-stream',
+      fileBase64: Buffer.from('MZ').toString('base64')
+    });
+    expect(badFileRes.status).toBe(400);
+
+    // Student A switches to PC-C -> PC-A automatically unlinks
+    const pairCRes = await request.post('/api/whatsapp/simulate').send({
+      fromPhone: studentAPhone,
+      message: `PAIR ${pinC}`
+    });
+    expect(pairCRes.status).toBe(200);
+    expect(pairCRes.body.pcId).toBe('LAB-PC-C');
+
+    const checkAAfterSwitch = await request.get(`/api/sessions/${encodeURIComponent(tokenA)}`);
+    const checkCAfterSwitch = await request.get(`/api/sessions/${encodeURIComponent(tokenC)}`);
+    expect(checkAAfterSwitch.body.whatsappLinked).toBe(false);
+    expect(checkCAfterSwitch.body.whatsappLinked).toBe(true);
+
+    // Student A sends UNPAIR -> unlinks from PC-C
+    const unpairRes = await request.post('/api/whatsapp/simulate').send({
+      fromPhone: studentAPhone,
+      message: 'UNPAIR'
+    });
+    expect(unpairRes.status).toBe(200);
+    expect(unpairRes.body.action).toBe('UNPAIRED');
+
+    const sendAfterUnpair = await request.post('/api/whatsapp/simulate').send({
+      fromPhone: studentAPhone,
+      textContent: 'Should fail because unpaired'
+    });
+    expect(sendAfterUnpair.status).toBe(404);
+
+    // PC-B user clicks Unlink button on PC
+    const pcUnpairRes = await request.post(`/api/sessions/${encodeURIComponent(tokenB)}/unpair`);
+    expect(pcUnpairRes.status).toBe(200);
+    expect(pcUnpairRes.body.whatsappLinked).toBe(false);
+  });
+
+  it('8. Meta Cloud API verification and Twilio TwiML webhook', async () => {
+    const pcRes = await request.post('/api/sessions').send({ pcId: 'TWILIO-PC-01' });
+    const pin = pcRes.body.pin;
+
+    // Meta GET verification challenge
+    const verifyRes = await request
+      .get('/api/whatsapp/webhook')
+      .query({
+        'hub.mode': 'subscribe',
+        'hub.verify_token': 'qrshareit-whatsapp-verify',
+        'hub.challenge': 'challenge_12345'
+      });
+    expect(verifyRes.status).toBe(200);
+    expect(verifyRes.text).toBe('challenge_12345');
+
+    // Twilio POST webhook PAIR command -> returns TwiML
+    const twilioRes = await request
+      .post('/api/whatsapp/twilio')
+      .type('form')
+      .send({
+        From: 'whatsapp:+919111222333',
+        Body: `PAIR ${pin}`,
+        NumMedia: '0'
+      });
+    expect(twilioRes.status).toBe(200);
+    expect(twilioRes.headers['content-type']).toContain('text/xml');
+    expect(twilioRes.text).toContain('<Response><Message>');
+    expect(twilioRes.text).toContain('TWILIO-PC-01');
   });
 });

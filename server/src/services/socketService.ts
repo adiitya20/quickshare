@@ -40,10 +40,31 @@ export function getIO(): SocketIOServer | null {
   return io;
 }
 
-export function notifyPhoneConnected(sessionId: string, pcId: string): void {
+export function notifyPhoneConnected(
+  sessionId: string,
+  pcId: string,
+  pairedPhoneMasked?: string | null,
+  via: 'web' | 'whatsapp' = 'web'
+): void {
   if (io) {
     io.to(`session:${sessionId}`).emit('phone_connected', {
       pcId,
+      pairedPhoneMasked: pairedPhoneMasked ?? null,
+      via,
+      timestamp: new Date().toISOString()
+    });
+  }
+}
+
+export function notifyPhoneDisconnected(
+  sessionId: string,
+  pcId: string,
+  reason: string = 'Phone disconnected'
+): void {
+  if (io) {
+    io.to(`session:${sessionId}`).emit('phone_disconnected', {
+      pcId,
+      reason,
       timestamp: new Date().toISOString()
     });
   }

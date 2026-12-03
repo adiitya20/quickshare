@@ -1,6 +1,6 @@
-# QrShareIt — Login-Free QR Document Transfer & Printing System
+# ShinchanIt — Login-Free QR & WhatsApp File & Data Sharing System
 
-**QrShareIt** is a production-ready, secure web application designed for college computer labs and printing centers. It eliminates the privacy and security risks associated with students logging into WhatsApp Web, personal email accounts, or Google Drive on shared college PCs.
+**ShinchanIt** is a Crayon Shin-chan themed, privacy-first web application built for fast, login-free file and data sharing across shared PCs and study desks. Users scan a temporary QR code to connect their phone and share files or notes directly — with optional **WhatsApp Bot Pairing** as a secondary transfer method, without ever logging into personal accounts on a public computer.
 
 🌐 **Live Demo Website**: [https://qrshareit.vercel.app/](https://qrshareit.vercel.app/)  
 🐙 **GitHub Repository**: [https://github.com/adiitya20/quickshare](https://github.com/adiitya20/quickshare)
@@ -9,124 +9,69 @@
 
 ## 🌟 Solution Overview
 
-1. **Scan**: The college PC displays a unique, temporary QR code with an unguessable cryptographically secure token (`/upload/:token`).
-2. **Upload**: The student scans the QR code with their phone's camera, opens the mobile upload portal, and selects their documents (PDF, DOCX, PPTX, JPG, PNG, WEBP, TXT).
-3. **Print**: Files arrive in real time on the PC via WebSockets and 2-second background sync. The student previews and prints their files directly to the college printer.
-4. **Done & Cleaned**: Upon session completion or timer expiry, all uploaded files are **permanently deleted**.
+1. **Scan QR**: Each PC opens `/pc` and displays a unique, temporary QR code (plus an optional 6-digit pairing PIN).
+2. **Connect & Share**:
+   - **Primary Flow (Scan QR)**: Scan the QR code with your phone camera, select your files, and send them directly to that PC.
+   - **Optional Secondary Flow (WhatsApp Bot)**: Switch to the WhatsApp tab, scan the bot QR to send `PAIR <PIN>`, and forward files in chat.
+3. **Access & Download**: Files and text notes arrive in real time on the PC via WebSockets and 2-second background sync for instant preview, copying, or downloading.
+4. **Done & Cleaned**: Send `UNPAIR` in WhatsApp, click **Unlink** on the PC, or wait for timer expiry — all files and phone links are permanently wiped.
+
+---
+
+## 💬 Optional: Multi-PC WhatsApp Integration
+
+You can connect **ShinchanIt** to real WhatsApp in any of 3 ways (zero changes to PC clients):
+
+### Option 1: Free Standalone Bot (`whatsapp-bridge/`)
+Uses one spare Android phone/SIM for all shared PCs:
+```bash
+cd whatsapp-bridge
+npm install
+# Set SHINCHANIT_API_URL=http://localhost:5000 (or your Vercel URL) in .env
+npm start
+```
+Scan the terminal QR code **once** with the lab's bot phone. Set `WHATSAPP_BOT_NUMBER` in `server/.env` to that bot phone number.
+
+### Option 2: Meta WhatsApp Business Cloud API
+- Set `WHATSAPP_BOT_NUMBER`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_META_ACCESS_TOKEN`, `WHATSAPP_META_PHONE_NUMBER_ID` (and optional `WHATSAPP_META_APP_SECRET`) in `server/.env`.
+- Point your Meta Webhook URL to `https://<your-domain>/api/whatsapp/webhook`.
+
+### Option 3: Twilio WhatsApp Sandbox / Business
+- Set `WHATSAPP_BOT_NUMBER` (e.g. `+14155238886`), `TWILIO_ACCOUNT_SID`, and `TWILIO_AUTH_TOKEN` in `server/.env`.
+- Point Twilio's "When a message comes in" webhook to `https://<your-domain>/api/whatsapp/twilio`.
 
 ---
 
 ## 🔒 Privacy & Security Features
 
-- **No Accounts Required**: Zero login prompts, phone numbers, or passwords.
-- **Cryptographic Signed Capability Tokens**: HMAC-SHA256 signed tokens for 100% stateless serverless verification on Vercel.
-- **Chunked File Uploads**: Uploads files in 1.5 MB chunks to bypass Vercel payload limits.
-- **Session Isolation**: Each PC session has a separate token hash. Files uploaded for PC 01 can never leak to PC 02.
-- **Strict File Validation**:
-  - Whitelisted formats: `.pdf`, `.doc`, `.docx`, `.ppt`, `.pptx`, `.jpg`, `.jpeg`, `.png`, `.webp`, `.txt`.
-  - Blocked dangerous formats: `.exe`, `.bat`, `.cmd`, `.sh`, `.ps1`, `.js`, `.vbs`, `.msi`.
-  - Maximum 20 MB per file, 100 MB / 20 files per session limit.
-  - Path traversal & filename sanitization.
-- **Automated Background Cleanup**: Periodic background process purges files and session records upon timer expiry.
+- **No Personal Accounts on Lab PCs**: Zero WhatsApp Web, email, or cloud logins.
+- **1-PC Phone Binding**: One phone can only be linked to one PC at a time; pairing a new PC automatically unlinks the old one, and another student cannot hijack an active paired PC.
+- **Masked Phone Display**: The PC screen only shows `••••3210` (last 4 digits).
+- **Cryptographic Signed Capability Tokens**: HMAC-SHA256 signed tokens for stateless verification.
+- **Strict File Validation**: Blocks `.exe`, `.bat`, `.cmd`, `.sh`, `.ps1`, `.js`, `.vbs`, `.msi`, etc. Allows `.pdf`, `.doc`, `.docx`, `.ppt`, `.pptx`, `.jpg`, `.jpeg`, `.png`, `.webp`, `.txt`.
+- **Automated Background Cleanup**: Purges files, sessions, and phone pairings upon expiry.
 
 ---
 
 ## 🚀 Quick Start (Local Development)
 
-### Prerequisites
-- **Node.js**: v18.0.0 or higher
-- **npm**: v9.0.0 or higher
-
 ### 1. Install Dependencies
-Run the install command in the root directory, server, and client:
-
 ```bash
-# Install root dependencies
-npm install
-
-# Install server dependencies
-cd server && npm install
-
-# Install client dependencies
-cd ../client && npm install
+npm run install:all
 ```
 
 ### 2. Configure Environment Variables
-Create a `.env` file inside the `server/` directory (a `.env.example` is provided):
-
-```env
-PORT=5000
-NODE_ENV=development
-CLIENT_ORIGIN=http://localhost:5173
-DATABASE_PATH=./qrshareit.db
-UPLOAD_DIR=./uploads
-SESSION_DURATION_MINUTES=10
-MAX_FILE_SIZE_MB=20
-MAX_SESSION_FILES=20
-MAX_SESSION_TOTAL_SIZE_MB=100
-CLEANUP_INTERVAL_SECONDS=30
-```
+Copy `server/.env.example` to `server/.env` and customize `WHATSAPP_BOT_NUMBER` if using a real bot.
 
 ### 3. Run Development Servers
-From the root directory, start both client and server concurrently:
-
 ```bash
 npm run dev
 ```
-
-- **Frontend PC Interface**: `http://localhost:5173/pc`
-- **Frontend Home Page**: `http://localhost:5173`
+- **Frontend Home**: `http://localhost:5173`
+- **PC Sharing Dashboard**: `http://localhost:5173/pc`
 - **Backend API**: `http://localhost:5000/api/health`
 
----
-
-## 🧪 Running Automated Tests
-
-Run the backend integration test suite verifying session security, file upload validation, executable blocking, and auto-cleanup:
-
+### 4. Run Automated Tests
 ```bash
 npm run test --prefix server
 ```
-
----
-
-## 🏗️ Architecture & Data Flow
-
-```text
-┌────────────────┐             ┌────────────────┐             ┌────────────────┐
-│   College PC   │             │ QrShareIt Node │             │ Student Phone  │
-│ (Browser /pc)  │             │ Server & DB    │             │(Mobile /upload)│
-└───────┬────────┘             └───────┬────────┘             └───────┬────────┘
-        │                              │                              │
-        │ 1. POST /api/sessions        │                              │
-        ├─────────────────────────────►│                              │
-        │ 2. Returns Signed Token & QR │                              │
-        │◄─────────────────────────────┤                              │
-        │                              │                              │
-        │ 3. Joins Socket Room / Polls │                              │
-        ├─────────────────────────────►│                              │
-        │                              │                              │
-        │                              │ 4. Scans QR & Opens Page     │
-        │                              │◄─────────────────────────────┤
-        │                              │                              │
-        │ 5. Socket: phone_connected   │                              │
-        │◄─────────────────────────────┤                              │
-        │                              │                              │
-        │                              │ 6. POST /upload/:token/files │
-        │                              │◄─────────────────────────────┤
-        │                              │    (1.5MB Chunks + Security) │
-        │                              │                              │
-        │ 7. Real-Time File Sync       │                              │
-        │◄─────────────────────────────┤                              │
-        │                              │                              │
-        │ 8. Preview & Print File      │                              │
-        │                              │                              │
-        │ 9. End Session / Auto Expiry │                              │
-        │    (Purges Files Permanently)│                              │
-        └──────────────────────────────┴──────────────────────────────┘
-```
-
----
-
-## 📄 License
-MIT License. Built for colleges, computer labs, and public printing centers.

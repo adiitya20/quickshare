@@ -1,8 +1,8 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Header } from '../components/Header.js';
 import { PrivacyBadge } from '../components/PrivacyBadge.js';
-import { QrCode, UploadCloud, Printer, ShieldCheck, ArrowRight, Monitor, Smartphone, Lock } from 'lucide-react';
+import { QrCode, Smartphone, FolderDown, ArrowRight, Monitor, Sparkles, Laptop } from 'lucide-react';
 
 export const Home: React.FC = () => {
   const navigate = useNavigate();
@@ -12,93 +12,146 @@ export const Home: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col">
       <Header />
 
-      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16 w-full space-y-16">
-        {/* Hero Section */}
-        <div className="text-center max-w-3xl mx-auto space-y-6">
-          <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-brand-50 border border-brand-100 text-brand-700 text-xs sm:text-sm font-semibold shadow-sm">
-            <ShieldCheck className="w-4 h-4 text-brand-600" />
-            <span>Secure College Lab Document Transfer</span>
+      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14 w-full space-y-14">
+        {/* Hero Section with Shinchan & Shiro Sunset Meadow Artwork */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
+            <div className="inline-flex items-center space-x-2 px-4 py-1.5 rounded-full bg-[#ffd166] border-2 border-[#2b1d19] shadow-comic-sm text-[#2b1d19] text-xs sm:text-sm font-extrabold">
+              <Sparkles className="w-4 h-4 text-[#e63946]" />
+              <span>ShinchanIt • Scan, Connect & Share</span>
+            </div>
+
+            <h1 className="text-4xl sm:text-5xl md:text-6xl font-display font-bold text-[#2b1d19] tracking-tight leading-[1.06]">
+              Scan QR, connect & share files.{' '}
+              <span className="inline-block text-[#e63946] underline decoration-[#ffd166] decoration-4 underline-offset-4">
+                Zero login needed!
+              </span>
+            </h1>
+
+            <p className="text-base sm:text-lg text-[#5a4239] leading-relaxed font-semibold max-w-2xl mx-auto lg:mx-0">
+              Open <strong>ShinchanIt</strong> on any PC, scan the QR code with your phone camera to connect instantly, and share PDFs, notes, images, or data in seconds (with optional WhatsApp sharing too). No account login, and Shiro wipes everything when you finish!
+            </p>
+
+            <div className="pt-2 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4">
+              <button
+                onClick={handleStartPCSession}
+                className="w-full sm:w-auto inline-flex items-center justify-center space-x-2.5 px-8 py-4 rounded-2xl bg-[#e63946] hover:bg-[#d62839] text-white font-display font-bold text-lg comic-btn"
+              >
+                <Monitor className="w-5 h-5" />
+                <span>Start Sharing Session</span>
+                <ArrowRight className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-slate-900 tracking-tight leading-none">
-            Print from your phone.{' '}
-            <span className="bg-gradient-to-r from-brand-600 via-indigo-600 to-blue-700 bg-clip-text text-transparent">
-              No login required.
-            </span>
-          </h1>
-
-          <p className="text-base sm:text-lg text-slate-600 leading-relaxed font-normal">
-            Scan the QR code displayed on your college computer, upload your documents directly from your phone, and print them instantly. No WhatsApp login. No email login. No personal credentials saved on shared PCs.
-          </p>
-
-          <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
-            <button
-              onClick={handleStartPCSession}
-              className="w-full sm:w-auto inline-flex items-center justify-center space-x-2 px-8 py-4 rounded-2xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-bold text-base shadow-lg shadow-brand-500/25 hover:shadow-xl transition-all hover:-translate-y-0.5 active:translate-y-0"
-            >
-              <Monitor className="w-5 h-5" />
-              <span>Start PC Printing Session</span>
-              <ArrowRight className="w-5 h-5 ml-1" />
-            </button>
+          <div className="lg:col-span-5">
+            <div className="comic-card rounded-3xl p-2.5 bg-[#ffd166] rotate-1 hover:rotate-0 transition-transform">
+              <div className="relative rounded-2xl overflow-hidden border-2 border-[#2b1d19]">
+                <img
+                  src="/shinchan-hero.jpg"
+                  alt="Shinchan and Shiro relaxing on a sunset meadow"
+                  className="w-full h-64 sm:h-72 object-cover"
+                />
+                <div className="absolute bottom-3 left-3 right-3 bg-[#fffdf6]/95 backdrop-blur-sm border-2 border-[#2b1d19] rounded-xl px-3.5 py-2 flex items-center justify-between text-xs font-extrabold text-[#2b1d19]">
+                  <span>Action Beam File Transfer!</span>
+                  <span className="px-2 py-0.5 rounded-full bg-[#e63946] text-white text-[11px]">
+                    Instant QR Share
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* 3 Step Process */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 pt-6">
+        {/* 3 Step Comic Cards: Scan QR -> Connect -> Share */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Step 1 */}
-          <div className="bg-white p-8 rounded-2xl border border-slate-200/80 shadow-lg relative overflow-hidden group hover:border-brand-300 transition-all">
-            <div className="w-12 h-12 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center font-bold text-xl mb-6 border border-brand-100 group-hover:scale-110 transition-transform">
+          <div className="comic-card p-7 rounded-3xl relative overflow-hidden group hover:-translate-y-1 transition-transform">
+            <div className="w-12 h-12 rounded-2xl bg-[#ffd166] text-[#2b1d19] flex items-center justify-center font-display font-bold text-xl mb-5 border-2 border-[#2b1d19] shadow-comic-sm">
               1
             </div>
-            <h3 className="text-xl font-bold text-slate-900 mb-2 flex items-center space-x-2">
-              <QrCode className="w-5 h-5 text-brand-600" />
+            <h3 className="text-xl font-display font-bold text-[#2b1d19] mb-2 flex items-center space-x-2">
+              <QrCode className="w-5 h-5 text-[#e63946]" />
               <span>1. Scan QR Code</span>
             </h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Open the QrShareIt website on your college computer. A temporary, unique QR code will appear on the screen immediately.
+            <p className="text-sm text-[#5a4239] font-semibold leading-relaxed">
+              Open <strong>ShinchanIt</strong> on any computer. A unique, temporary QR code appears right away for your session.
             </p>
           </div>
 
           {/* Step 2 */}
-          <div className="bg-white p-8 rounded-2xl border border-slate-200/80 shadow-lg relative overflow-hidden group hover:border-brand-300 transition-all">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xl mb-6 border border-indigo-100 group-hover:scale-110 transition-transform">
+          <div className="comic-card p-7 rounded-3xl relative overflow-hidden group hover:-translate-y-1 transition-transform">
+            <div className="w-12 h-12 rounded-2xl bg-[#a7f3d0] text-[#2b1d19] flex items-center justify-center font-display font-bold text-xl mb-5 border-2 border-[#2b1d19] shadow-comic-sm">
               2
             </div>
-            <h3 className="text-xl font-bold text-slate-900 mb-2 flex items-center space-x-2">
-              <UploadCloud className="w-5 h-5 text-indigo-600" />
-              <span>2. Upload Documents</span>
+            <h3 className="text-xl font-display font-bold text-[#2b1d19] mb-2 flex items-center space-x-2">
+              <Smartphone className="w-5 h-5 text-emerald-700" />
+              <span>2. Connect & Upload</span>
             </h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Scan the QR code using your phone's camera. Select your PDFs, Word files, photos, or PPTs to transfer them directly to that PC.
+            <p className="text-sm text-[#5a4239] font-semibold leading-relaxed">
+              Point your phone camera at the QR code to connect in one tap and pick your files or data — or optionally use the WhatsApp tab.
             </p>
           </div>
 
           {/* Step 3 */}
-          <div className="bg-white p-8 rounded-2xl border border-slate-200/80 shadow-lg relative overflow-hidden group hover:border-brand-300 transition-all">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xl mb-6 border border-emerald-100 group-hover:scale-110 transition-transform">
+          <div className="comic-card p-7 rounded-3xl relative overflow-hidden group hover:-translate-y-1 transition-transform">
+            <div className="w-12 h-12 rounded-2xl bg-[#ffc4bd] text-[#2b1d19] flex items-center justify-center font-display font-bold text-xl mb-5 border-2 border-[#2b1d19] shadow-comic-sm">
               3
             </div>
-            <h3 className="text-xl font-bold text-slate-900 mb-2 flex items-center space-x-2">
-              <Printer className="w-5 h-5 text-emerald-600" />
-              <span>3. Preview & Print</span>
+            <h3 className="text-xl font-display font-bold text-[#2b1d19] mb-2 flex items-center space-x-2">
+              <FolderDown className="w-5 h-5 text-[#e63946]" />
+              <span>3. Access & Download</span>
             </h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Files appear on the PC screen in real time. Preview, print to the college printer, and walk away. Files auto-delete upon session end.
+            <p className="text-sm text-[#5a4239] font-semibold leading-relaxed">
+              Shared files and notes arrive on your PC screen in real time. Preview, copy, or download them — everything auto-cleans after!
             </p>
           </div>
         </div>
 
-        {/* Security & Privacy Section */}
-        <div className="pt-4">
-          <PrivacyBadge />
+        {/* Study & Lab Desk Spotlight Banner using shinchan-desk.jpg */}
+        <div className="comic-card rounded-3xl p-6 md:p-8 bg-[#fff3c4] grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-6">
+            <div className="rounded-2xl overflow-hidden border-[2.5px] border-[#2b1d19] shadow-comic">
+              <img
+                src="/shinchan-desk.jpg"
+                alt="Shinchan working on a laptop at his study desk with DSA, OS, CN, and Mathematics books"
+                className="w-full h-64 sm:h-72 object-cover"
+              />
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 space-y-4 text-left">
+            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-[#e63946] text-white border-2 border-[#2b1d19] text-xs font-extrabold">
+              <Laptop className="w-3.5 h-3.5" />
+              <span>Built for Shared PCs & Study Desks</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#2b1d19] leading-tight">
+              Move code, PDFs, notes & data between phone and PC in 5 seconds.
+            </h2>
+            <p className="text-sm text-[#5a4239] font-semibold leading-relaxed">
+              Whether you are working on DSA, OS, CN assignments or transferring project assets onto a shared computer, <strong>ShinchanIt</strong> keeps every user’s files strictly isolated to their own QR session.
+            </p>
+            <div>
+              <button
+                onClick={handleStartPCSession}
+                className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-[#2b1d19] hover:bg-[#3d2923] text-[#ffd166] font-extrabold text-sm comic-btn"
+              >
+                <span>Open PC Receiver</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
         </div>
+
+        {/* Security & Privacy Section */}
+        <PrivacyBadge />
       </main>
 
-      <footer className="bg-white border-t border-slate-200 py-8 mt-12 text-center text-xs text-slate-500">
-        <p>© 2026 QrShareIt — College Lab Printing Utility. All rights reserved.</p>
+      <footer className="bg-[#fff8e7] border-t-[2.5px] border-[#2b1d19] py-7 mt-10 text-center text-xs font-bold text-[#5a4239]">
+        <p>© 2026 ShinchanIt — Instant QR File & Data Sharing Utility. Safe, fast, and login-free.</p>
       </footer>
     </div>
   );
