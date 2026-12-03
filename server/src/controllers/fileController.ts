@@ -118,6 +118,7 @@ export function handleUploadChunk(req: Request, res: Response) {
       return res.status(201).json({
         completed: true,
         file: fileItem,
+        files: formattedAllFiles,
         totalFiles: formattedAllFiles.length
       });
     }

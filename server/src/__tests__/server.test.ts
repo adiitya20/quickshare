@@ -286,5 +286,32 @@ describe('ShinchanIt API & Security Integration Tests', () => {
     const previewRes = await request.get(`/api/files/${pcTextRes.body.file.id}?preview=true`);
     expect(previewRes.status).toBe(200);
     expect(previewRes.text).toBe('https://example.com/lab-notes');
+
+    // Chunked uploads from Mobile followed by PC keep all previous files intact
+    const mChunkRes = await request
+      .post(`/api/sessions/${encodedToken}/files/chunk`)
+      .field('fileId', 'm-chunk-1')
+      .field('chunkIndex', '0')
+      .field('totalChunks', '1')
+      .field('originalName', 'MobilePhoto.png')
+      .field('mimeType', 'image/png')
+      .field('totalSize', '10')
+      .field('sender', 'mobile')
+      .attach('chunk', Buffer.from('png-bytes!'), 'MobilePhoto.png');
+    expect(mChunkRes.status).toBe(201);
+    expect(mChunkRes.body.files.length).toBe(4);
+
+    const pChunkRes = await request
+      .post(`/api/sessions/${encodedToken}/files/chunk`)
+      .field('fileId', 'pc-chunk-1')
+      .field('chunkIndex', '0')
+      .field('totalChunks', '1')
+      .field('originalName', 'PCPhoto.jpg')
+      .field('mimeType', 'image/jpeg')
+      .field('totalSize', '10')
+      .field('sender', 'pc')
+      .attach('chunk', Buffer.from('jpg-bytes!'), 'PCPhoto.jpg');
+    expect(pChunkRes.status).toBe(201);
+    expect(pChunkRes.body.files.length).toBe(5);
   });
 });

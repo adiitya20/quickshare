@@ -67,23 +67,22 @@ export async function uploadFiles(
   files: File[],
   onProgress?: (progressPercent: number) => void,
   sender: FileSender = 'mobile'
-): Promise<{ success: boolean; files: FileItem[]; totalFiles: number }> {
+): Promise<{ success: boolean; files: FileItem[]; sessionFiles: FileItem[]; totalFiles: number }> {
   const CHUNK_SIZE = 1.5 * 1024 * 1024;
   const encodedToken = encodeURIComponent(token);
 
   let totalBytes = files.reduce((acc, f) => acc + f.size, 0);
   let totalUploadedBytes = 0;
   const resultFiles: FileItem[] = [];
+  let latestSessionFiles: FileItem[] = [];
   let lastTotalFilesCount = 0;
 
   for (const file of files) {
     const fileId = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
     const totalChunks = Math.ceil(file.size / CHUNK_SIZE) || 1;
 
-    let nextChunk = 0;
-    const sendChunks = async () => {
-    while (nextChunk < totalChunks) {
-      const chunkIndex = nextChunk++;
+    // Upload chunks sequentially so serverless containers keep chunk state & files together
+    for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
       const start = chunkIndex * CHUNK_SIZE;
       const end = Math.min(file.size, start + CHUNK_SIZE);
       const chunkBlob = file.slice(start, end);
@@ -117,11 +116,12 @@ export async function uploadFiles(
 
       if (resData.completed && resData.file) {
         resultFiles.push(resData.file);
+        if (Array.isArray(resData.files)) {
+          latestSessionFiles = resData.files;
+        }
         if (resData.totalFiles) lastTotalFilesCount = resData.totalFiles;
       }
     }
-    };
-    await Promise.all(Array.from({ length: Math.min(3, totalChunks) }, () => sendChunks()));
   }
 
   if (onProgress) onProgress(100);
@@ -129,6 +129,7 @@ export async function uploadFiles(
   return {
     success: true,
     files: resultFiles,
+    sessionFiles: latestSessionFiles.length > 0 ? latestSessionFiles : resultFiles,
     totalFiles: lastTotalFilesCount || resultFiles.length
   };
 }

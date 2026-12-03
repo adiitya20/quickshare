@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { Header } from '../components/Header.js';
 import { FilePreviewModal } from '../components/FilePreviewModal.js';
@@ -10,6 +10,7 @@ import {
 } from '../services/api.js';
 import { getSocket, joinPCSessionRoom } from '../services/socket.js';
 import { SessionData, FileItem } from '../types/index.js';
+import { mergeFileLists } from '../utils/mergeFiles.js';
 import {
   UploadCloud,
   FileText,
@@ -48,6 +49,7 @@ export const MobileUpload: React.FC = () => {
   const [initError, setInitError] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [previewFile, setPreviewFile] = useState<FileItem | null>(null);
+  const deletedFileIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!token) {
@@ -86,10 +88,15 @@ export const MobileUpload: React.FC = () => {
     const socket = getSocket();
 
     const handleFilesReceived = (data: { files: FileItem[] }) => {
-      setSessionFiles(data.files);
+      if (data.files.length === 0) {
+        setSessionFiles([]);
+      } else {
+        setSessionFiles((prev) => mergeFileLists(prev, data.files, deletedFileIdsRef.current));
+      }
     };
 
     const handleFileDeleted = (data: { fileId: string }) => {
+      deletedFileIdsRef.current.add(data.fileId);
       setSessionFiles((prev) => prev.filter((f) => f.id !== data.fileId));
     };
 
@@ -114,9 +121,9 @@ export const MobileUpload: React.FC = () => {
     };
   }, [token, session]);
 
-  // 2-second polling fallback for serverless deployments
+  // 2-second polling fallback for serverless deployments (paused while uploading)
   useEffect(() => {
-    if (!token || !session || initError) return;
+    if (!token || !session || initError || uploading || sendingNote) return;
 
     const interval = setInterval(async () => {
       try {
@@ -125,10 +132,11 @@ export const MobileUpload: React.FC = () => {
           setInitError('This sharing session has expired.');
           return;
         }
-        if (Array.isArray(updated.files)) {
-          setSessionFiles((prev) =>
-            JSON.stringify(prev) === JSON.stringify(updated.files) ? prev : updated.files!
-          );
+        if (Array.isArray(updated.files) && updated.files.length > 0) {
+          setSessionFiles((prev) => {
+            const merged = mergeFileLists(prev, updated.files!, deletedFileIdsRef.current);
+            return JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged;
+          });
         }
       } catch {
         // Ignore transient polling failures
@@ -136,14 +144,16 @@ export const MobileUpload: React.FC = () => {
     }, 2000);
 
     return () => clearInterval(interval);
-  }, [token, session, initError]);
+  }, [token, session, initError, uploading, sendingNote]);
 
   const handleRefresh = async () => {
     if (!token) return;
     setRefreshing(true);
     try {
       const updated = await getSessionInfo(token);
-      setSessionFiles(updated.files || []);
+      if (updated.files && updated.files.length > 0) {
+        setSessionFiles((prev) => mergeFileLists(prev, updated.files!, deletedFileIdsRef.current));
+      }
     } catch {
       // Ignore
     } finally {
@@ -161,13 +171,13 @@ export const MobileUpload: React.FC = () => {
         return !blockedExts.includes(ext);
       });
 
-      if (validFiles.length < newFiles.length) {
-        alert('Executable files (.exe, .js, .bat) are blocked for security reasons.');
-      }
-
       setSelectedFiles((prev) => [...prev, ...validFiles]);
       setUploadSuccessMsg(null);
-      setUploadError(null);
+      if (validFiles.length < newFiles.length) {
+        setUploadError('Executable files (.exe, .js, .bat) are blocked for security reasons.');
+      } else {
+        setUploadError(null);
+      }
       e.target.value = '';
     }
   };
@@ -192,9 +202,10 @@ export const MobileUpload: React.FC = () => {
         (percent) => setUploadProgress(percent),
         'mobile'
       );
+      const incoming = result.sessionFiles.length > 0 ? result.sessionFiles : result.files;
+      setSessionFiles((prev) => mergeFileLists(prev, incoming, deletedFileIdsRef.current));
       setSelectedFiles([]);
       setUploadSuccessMsg(`${result.files.length} file(s) sent to ${session?.pcId || 'PC'}!`);
-      await handleRefresh();
     } catch (err: any) {
       setUploadError(err.message || 'Upload failed. Please try again.');
     } finally {
@@ -209,7 +220,10 @@ export const MobileUpload: React.FC = () => {
     setUploadSuccessMsg(null);
     try {
       const res = await shareTextData(token, noteText.trim(), 'mobile');
-      if (res.files) setSessionFiles(res.files);
+      const incoming = res.files && res.files.length > 0 ? res.files : res.file ? [res.file] : [];
+      if (incoming.length > 0) {
+        setSessionFiles((prev) => mergeFileLists(prev, incoming, deletedFileIdsRef.current));
+      }
       setNoteText('');
       setUploadSuccessMsg(`Text data sent to ${session?.pcId || 'PC'}!`);
     } catch (err: any) {

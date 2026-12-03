@@ -1,9 +1,10 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Header } from '../components/Header.js';
 import { QRDisplay } from '../components/QRDisplay.js';
 import { FileList } from '../components/FileList.js';
 import { FilePreviewModal } from '../components/FilePreviewModal.js';
 import { PrivacyBadge } from '../components/PrivacyBadge.js';
+import { ConfirmModal } from '../components/ConfirmModal.js';
 import { 
   createSession, 
   getSessionInfo,
@@ -17,6 +18,7 @@ import {
 import { getSocket, joinPCSessionRoom } from '../services/socket.js';
 import { SessionData, FileItem, SessionStatus } from '../types/index.js';
 import { printFileDirectly } from '../utils/printFile.js';
+import { mergeFileLists } from '../utils/mergeFiles.js';
 
 export const PCSession: React.FC = () => {
   const [session, setSession] = useState<SessionData | null>(null);
@@ -29,11 +31,15 @@ export const PCSession: React.FC = () => {
   const [isRefreshingFiles, setIsRefreshingFiles] = useState<boolean>(false);
   const [pcSending, setPcSending] = useState<boolean>(false);
   const [pcUploadProgress, setPcUploadProgress] = useState<number>(0);
+  const [confirmClearAllOpen, setConfirmClearAllOpen] = useState<boolean>(false);
+  const [clearingAll, setClearingAll] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const deletedFileIdsRef = useRef<Set<string>>(new Set());
 
   const initSession = useCallback(async () => {
     setLoading(true);
     setError(null);
+    deletedFileIdsRef.current.clear();
     try {
       const data = await createSession();
       setSession(data);
@@ -76,11 +82,16 @@ export const PCSession: React.FC = () => {
     };
 
     const handleFilesReceived = (data: { files: FileItem[]; totalFiles: number }) => {
-      setFiles(data.files);
-      setStatus('READY');
+      if (data.files.length === 0) {
+        setFiles([]);
+      } else {
+        setFiles((prev) => mergeFileLists(prev, data.files, deletedFileIdsRef.current));
+        setStatus('READY');
+      }
     };
 
     const handleFileDeleted = (data: { fileId: string }) => {
+      deletedFileIdsRef.current.add(data.fileId);
       setFiles((prev) => prev.filter((f) => f.id !== data.fileId));
     };
 
@@ -113,27 +124,28 @@ export const PCSession: React.FC = () => {
     };
   }, [session, files.length]);
 
-  // 2-second polling fallback for serverless deployments
+  // 2-second polling fallback for serverless deployments (paused while uploading)
   useEffect(() => {
-    if (!session || status === 'EXPIRED' || status === 'CLOSED') return;
+    if (!session || status === 'EXPIRED' || status === 'CLOSED' || pcSending) return;
 
     const pollInterval = setInterval(async () => {
       try {
         const updated = await getSessionInfo(session.token);
         if (updated) {
-          if (updated.files && Array.isArray(updated.files)) {
+          if (updated.files && Array.isArray(updated.files) && updated.files.length > 0) {
             const fetchedFiles = updated.files;
             setFiles((prevFiles) => {
-              const currentJson = JSON.stringify(prevFiles);
-              const fetchedJson = JSON.stringify(fetchedFiles);
-              return currentJson === fetchedJson ? prevFiles : fetchedFiles;
+              const merged = mergeFileLists(prevFiles, fetchedFiles, deletedFileIdsRef.current);
+              return JSON.stringify(prevFiles) === JSON.stringify(merged) ? prevFiles : merged;
             });
           }
-          if (updated.status && updated.status !== status) {
+          if (updated.status && updated.status !== status && updated.status !== 'WAITING') {
             setStatus(updated.status);
           }
-          setWhatsappLinked(Boolean(updated.whatsappLinked));
-          setPairedPhoneMasked(updated.pairedPhoneMasked ?? null);
+          if (updated.whatsappLinked) {
+            setWhatsappLinked(true);
+            setPairedPhoneMasked(updated.pairedPhoneMasked ?? null);
+          }
         }
       } catch (e) {
         // Ignore transient polling errors
@@ -141,7 +153,7 @@ export const PCSession: React.FC = () => {
     }, 2000);
 
     return () => clearInterval(pollInterval);
-  }, [session, status]);
+  }, [session, status, pcSending]);
 
   const handleManualRefreshFiles = async () => {
     if (!session) return;
@@ -149,14 +161,16 @@ export const PCSession: React.FC = () => {
     try {
       const updated = await getSessionInfo(session.token);
       if (updated) {
-        if (updated.files && Array.isArray(updated.files)) {
-          setFiles(updated.files);
+        if (updated.files && Array.isArray(updated.files) && updated.files.length > 0) {
+          setFiles((prev) => mergeFileLists(prev, updated.files!, deletedFileIdsRef.current));
         }
-        if (updated.status && updated.status !== status) {
+        if (updated.status && updated.status !== status && updated.status !== 'WAITING') {
           setStatus(updated.status);
         }
-        setWhatsappLinked(Boolean(updated.whatsappLinked));
-        setPairedPhoneMasked(updated.pairedPhoneMasked ?? null);
+        if (updated.whatsappLinked) {
+          setWhatsappLinked(true);
+          setPairedPhoneMasked(updated.pairedPhoneMasked ?? null);
+        }
       }
     } catch (err: any) {
       console.error('Manual file refresh error:', err);
@@ -168,6 +182,7 @@ export const PCSession: React.FC = () => {
   const handleRegenerate = async () => {
     if (!session) return;
     setLoading(true);
+    deletedFileIdsRef.current.clear();
     try {
       const data = await regenerateSession(session.token);
       setSession(data);
@@ -193,28 +208,40 @@ export const PCSession: React.FC = () => {
         setStatus(res.status as SessionStatus);
       }
     } catch (err: any) {
-      alert(err.message || 'Failed to disconnect WhatsApp phone');
+      setError(err.message || 'Failed to disconnect WhatsApp phone');
     }
   };
 
   const handleDeleteFile = async (fileId: string) => {
     try {
-      await deleteSingleFile(fileId);
+      deletedFileIdsRef.current.add(fileId);
       setFiles((prev) => prev.filter((f) => f.id !== fileId));
+      await deleteSingleFile(fileId);
     } catch (err: any) {
-      alert(err.message || 'Failed to delete file');
+      setError(err.message || 'Failed to delete file');
     }
   };
 
-  const handleDeleteAll = async () => {
+  const handleDeleteAll = () => {
+    if (!session || files.length === 0) return;
+    setConfirmClearAllOpen(true);
+  };
+
+  const handleConfirmDeleteAll = async () => {
     if (!session) return;
-    if (!confirm('Are you sure you want to delete all uploaded files?')) return;
+    setClearingAll(true);
     try {
+      for (const f of files) {
+        deletedFileIdsRef.current.add(f.id);
+      }
       await deleteAllFiles(session.token);
       setFiles([]);
       setStatus(whatsappLinked ? 'CONNECTED' : 'WAITING');
+      setConfirmClearAllOpen(false);
     } catch (err: any) {
-      alert(err.message || 'Failed to delete all files');
+      setError(err.message || 'Failed to delete all files');
+    } finally {
+      setClearingAll(false);
     }
   };
 
@@ -248,7 +275,7 @@ export const PCSession: React.FC = () => {
     const blockedExts = ['.exe', '.bat', '.cmd', '.sh', '.ps1', '.js', '.vbs', '.msi'];
     const valid = selected.filter((f) => !blockedExts.includes(`.${f.name.split('.').pop()?.toLowerCase()}`));
     if (valid.length < selected.length) {
-      alert('Executable files (.exe, .js, .bat) are blocked for security reasons.');
+      setError('Executable files (.exe, .js, .bat) are blocked for security reasons.');
     }
     if (valid.length === 0) return;
 
@@ -256,8 +283,10 @@ export const PCSession: React.FC = () => {
     setPcUploadProgress(0);
     setError(null);
     try {
-      await uploadFiles(session.token, valid, (pct) => setPcUploadProgress(pct), 'pc');
-      await handleManualRefreshFiles();
+      const result = await uploadFiles(session.token, valid, (pct) => setPcUploadProgress(pct), 'pc');
+      const incoming = result.sessionFiles.length > 0 ? result.sessionFiles : result.files;
+      setFiles((prev) => mergeFileLists(prev, incoming, deletedFileIdsRef.current));
+      setStatus('READY');
     } catch (err: any) {
       setError(err.message || 'Failed to send file to phone.');
     } finally {
@@ -271,8 +300,9 @@ export const PCSession: React.FC = () => {
     setError(null);
     try {
       const res = await shareTextData(session.token, text, 'pc', title);
-      if (res.files) {
-        setFiles(res.files);
+      const incoming = res.files && res.files.length > 0 ? res.files : res.file ? [res.file] : [];
+      if (incoming.length > 0) {
+        setFiles((prev) => mergeFileLists(prev, incoming, deletedFileIdsRef.current));
         setStatus('READY');
       }
     } catch (err: any) {
@@ -353,6 +383,18 @@ export const PCSession: React.FC = () => {
         file={previewFile}
         onClose={() => setPreviewFile(null)}
         onDownload={handleDownloadFile}
+      />
+
+      {/* Custom Clear All Confirmation Modal */}
+      <ConfirmModal
+        open={confirmClearAllOpen}
+        title="Clear All Shared Files?"
+        message={`This will permanently delete all ${files.length} shared file${files.length === 1 ? '' : 's'} and notes from this session for both PC and phone.`}
+        confirmLabel="Yes, Delete All"
+        cancelLabel="Keep Files"
+        loading={clearingAll}
+        onConfirm={handleConfirmDeleteAll}
+        onCancel={() => setConfirmClearAllOpen(false)}
       />
     </div>
   );
