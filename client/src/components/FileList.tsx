@@ -9,7 +9,7 @@ import {
   Download,
   Trash2,
   Eye,
-  CheckCircle,
+  Printer,
   RefreshCw,
   Send,
   UploadCloud,
@@ -21,6 +21,7 @@ import {
 interface FileListProps {
   files: FileItem[];
   onPreview: (file: FileItem) => void;
+  onPrint?: (file: FileItem) => void;
   onDownload: (file: FileItem) => void;
   onDelete: (fileId: string) => void;
   onOpenFirst: () => void;
@@ -37,6 +38,7 @@ interface FileListProps {
 export const FileList: React.FC<FileListProps> = ({
   files,
   onPreview,
+  onPrint,
   onDownload,
   onDelete,
   onOpenFirst,
@@ -312,6 +314,17 @@ export const FileList: React.FC<FileListProps> = ({
                       <Eye className="w-3.5 h-3.5" />
                       <span className="hidden sm:inline">Preview</span>
                     </button>
+
+                    {onPrint && (
+                      <button
+                        onClick={() => onPrint(file)}
+                        className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-extrabold border border-sky-200 shadow-sm"
+                        title="Print directly"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Print</span>
+                      </button>
+                    )}
 
                     <button
                       onClick={() => onDownload(file)}

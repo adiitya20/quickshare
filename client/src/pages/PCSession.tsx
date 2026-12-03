@@ -16,6 +16,7 @@ import {
 } from '../services/api.js';
 import { getSocket, joinPCSessionRoom } from '../services/socket.js';
 import { SessionData, FileItem, SessionStatus } from '../types/index.js';
+import { printFileDirectly } from '../utils/printFile.js';
 
 export const PCSession: React.FC = () => {
   const [session, setSession] = useState<SessionData | null>(null);
@@ -226,6 +227,17 @@ export const PCSession: React.FC = () => {
     document.body.removeChild(link);
   };
 
+  const handlePrintFile = async (file: FileItem) => {
+    try {
+      const printed = await printFileDirectly(file);
+      if (!printed) {
+        setPreviewFile(file);
+      }
+    } catch {
+      setPreviewFile(file);
+    }
+  };
+
   const handleDownloadFirst = () => {
     if (files.length === 0) return;
     handleDownloadFile(files[0]);
@@ -316,6 +328,7 @@ export const PCSession: React.FC = () => {
             <FileList
               files={files}
               onPreview={(f) => setPreviewFile(f)}
+              onPrint={handlePrintFile}
               onDownload={handleDownloadFile}
               onDelete={handleDeleteFile}
               onOpenFirst={handleDownloadFirst}

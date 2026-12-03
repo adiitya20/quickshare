@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { FileItem } from '../types/index.js';
-import { X, Download, Copy, Check, FileText, Image as ImageIcon, FileCode, AlertCircle } from 'lucide-react';
+import { X, Download, Printer, Copy, Check, FileText, Image as ImageIcon, FileCode, AlertCircle } from 'lucide-react';
+import { printFileDirectly } from '../utils/printFile.js';
 
 interface FilePreviewModalProps {
   file: FileItem | null;
@@ -77,6 +78,17 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
               >
                 {copiedText ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
                 <span>{copiedText ? 'Copied!' : 'Copy Data'}</span>
+              </button>
+            )}
+
+            {(isPdf || isImage || isText) && (
+              <button
+                onClick={() => printFileDirectly(file)}
+                className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 font-extrabold text-xs border border-sky-200"
+                title="Print directly"
+              >
+                <Printer className="w-4 h-4" />
+                <span>Print</span>
               </button>
             )}
 
