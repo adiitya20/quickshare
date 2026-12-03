@@ -28,8 +28,10 @@ import {
   Eye,
   Send,
   Monitor,
-  RefreshCw
+  RefreshCw,
+  Printer
 } from 'lucide-react';
+import { printFileDirectly } from '../utils/printFile.js';
 
 export const MobileUpload: React.FC = () => {
   const { token } = useParams<{ token: string }>();
@@ -357,6 +359,13 @@ export const MobileUpload: React.FC = () => {
                       title="Preview / Copy"
                     >
                       <Eye className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => printFileDirectly(file).then((ok) => { if (!ok) setPreviewFile(file); })}
+                      className="p-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200"
+                      title="Print directly"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => handleDownload(file)}

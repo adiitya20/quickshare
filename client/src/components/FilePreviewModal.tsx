@@ -36,9 +36,9 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
   if (!file) return null;
 
   const ext = file.originalName.split('.').pop()?.toLowerCase();
-  const isPdf = file.mimeType.includes('pdf') || ext === 'pdf';
-  const isImage = file.mimeType.includes('image') || ['jpg', 'jpeg', 'png', 'webp'].includes(ext || '');
-  const isText = file.mimeType.includes('text') || ext === 'txt';
+  const isPdf = (file.mimeType || '').toLowerCase().includes('pdf') || ext === 'pdf';
+  const isImage = (file.mimeType || '').toLowerCase().includes('image') || ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif', 'jfif'].includes(ext || '');
+  const isText = (file.mimeType || '').toLowerCase().includes('text') || ext === 'txt';
   const isOfficeDoc = ['doc', 'docx', 'ppt', 'pptx'].includes(ext || '');
 
   const handleCopyText = () => {

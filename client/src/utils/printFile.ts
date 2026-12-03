@@ -1,5 +1,7 @@
 import { FileItem } from '../types/index.js';
 
+const IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif', 'jfif', 'svg']);
+
 function escapeHtml(raw: string): string {
   return raw
     .replace(/&/g, '&amp;')
@@ -18,15 +20,20 @@ function createHiddenPrintFrame(): HTMLIFrameElement {
   const iframe = document.createElement('iframe');
   iframe.id = 'shinchanit-print-frame';
   iframe.style.position = 'fixed';
-  iframe.style.right = '0';
-  iframe.style.bottom = '0';
-  iframe.style.width = '1px';
-  iframe.style.height = '1px';
+  iframe.style.left = '-9999px';
+  iframe.style.top = '0';
+  iframe.style.width = '1024px';
+  iframe.style.height = '768px';
   iframe.style.opacity = '0';
   iframe.style.pointerEvents = 'none';
   iframe.style.border = '0';
   document.body.appendChild(iframe);
   return iframe;
+}
+
+export function isImageFile(file: FileItem): boolean {
+  const ext = file.originalName.split('.').pop()?.toLowerCase() || '';
+  return (file.mimeType || '').toLowerCase().includes('image') || IMAGE_EXTENSIONS.has(ext);
 }
 
 /**
@@ -36,9 +43,10 @@ function createHiddenPrintFrame(): HTMLIFrameElement {
  */
 export async function printFileDirectly(file: FileItem): Promise<boolean> {
   const ext = file.originalName.split('.').pop()?.toLowerCase() || '';
-  const isPdf = file.mimeType.includes('pdf') || ext === 'pdf';
-  const isImage = file.mimeType.includes('image') || ['jpg', 'jpeg', 'png', 'webp'].includes(ext);
-  const isText = file.mimeType.includes('text') || ext === 'txt';
+  const mime = (file.mimeType || '').toLowerCase();
+  const isPdf = mime.includes('pdf') || ext === 'pdf';
+  const isImage = isImageFile(file);
+  const isText = mime.includes('text') || ext === 'txt';
 
   if (!isPdf && !isImage && !isText) {
     return false;
@@ -88,7 +96,7 @@ export async function printFileDirectly(file: FileItem): Promise<boolean> {
         setTimeout(() => {
           iframe.contentWindow?.focus();
           iframe.contentWindow?.print();
-        }, 120);
+        }, 150);
       };
       if (img.complete) {
         triggerPrint();
@@ -150,7 +158,6 @@ export async function printFileDirectly(file: FileItem): Promise<boolean> {
         iframe.contentWindow?.focus();
         iframe.contentWindow?.print();
       } catch {
-        // Fallback if browser restricts embedded PDF print call
         const win = window.open(absolutePreviewUrl, '_blank');
         if (win) {
           win.focus();

@@ -65,7 +65,7 @@ export const FileList: React.FC<FileListProps> = ({
     if (mimeType.includes('pdf') || ext === 'pdf') {
       return <FileText className="w-5 h-5 text-rose-500" />;
     }
-    if (mimeType.includes('image') || ['jpg', 'jpeg', 'png', 'webp'].includes(ext || '')) {
+    if (mimeType.includes('image') || ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif', 'jfif'].includes(ext || '')) {
       return <ImageIcon className="w-5 h-5 text-amber-500" />;
     }
     if (['doc', 'docx'].includes(ext || '')) {
@@ -240,8 +240,8 @@ export const FileList: React.FC<FileListProps> = ({
         </div>
       )}
 
-      {/* Content */}
-      <div className="flex-1 overflow-x-auto">
+      {/* Responsive File Rows (never overflows or hides Print button on long filenames) */}
+      <div className="flex-1 overflow-y-auto">
         {files.length === 0 ? (
           <div className="p-8 sm:p-10 text-center flex flex-col items-center justify-center min-h-[320px]">
             <div className="w-64 sm:w-72 rounded-2xl overflow-hidden border-2 border-amber-200 shadow-md mb-5">
@@ -269,84 +269,74 @@ export const FileList: React.FC<FileListProps> = ({
             )}
           </div>
         ) : (
-          <table className="w-full text-left text-xs sm:text-sm">
-            <thead className="bg-slate-50 text-slate-500 font-extrabold border-b border-slate-200 uppercase tracking-wider text-[11px]">
-              <tr>
-                <th className="py-3.5 px-6">File / Data</th>
-                <th className="py-3.5 px-4 text-right">Size</th>
-                <th className="py-3.5 px-4 text-center">Direction</th>
-                <th className="py-3.5 px-6 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {files.map((file) => (
-                <tr key={file.id} className="hover:bg-sky-50/40 transition-colors group">
-                  <td className="py-4 px-6">
-                    <div className="flex items-center space-x-3">
-                      <div className="p-2 rounded-xl bg-slate-50 border border-slate-200 shrink-0">
-                        {getFileIcon(file.mimeType, file.originalName)}
-                      </div>
-                      <div className="min-w-0 max-w-xs sm:max-w-md">
-                        <p className="font-extrabold text-slate-900 truncate" title={file.originalName}>
-                          {file.originalName}
-                        </p>
-                        <p className="text-[11px] font-bold text-slate-400">
-                          {new Date(file.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </p>
-                      </div>
+          <div className="divide-y divide-slate-100">
+            {files.map((file) => (
+              <div
+                key={file.id}
+                className="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-sky-50/40 transition-colors"
+              >
+                <div className="flex items-center space-x-3 min-w-0 flex-1">
+                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 shrink-0">
+                    {getFileIcon(file.mimeType, file.originalName)}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-extrabold text-slate-900 text-sm truncate" title={file.originalName}>
+                      {file.originalName}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 mt-1">
+                      <span className="text-[11px] font-mono font-bold text-slate-500">
+                        {formatFileSize(file.size)}
+                      </span>
+                      <span className="text-slate-300 text-[11px]">•</span>
+                      <span className="text-[11px] font-bold text-slate-400">
+                        {new Date(file.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                      {renderSenderBadge(file.sender)}
                     </div>
-                  </td>
+                  </div>
+                </div>
 
-                  <td className="py-4 px-4 text-right font-mono font-bold text-slate-600 text-xs">
-                    {formatFileSize(file.size)}
-                  </td>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    onClick={() => onPreview(file)}
+                    className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-extrabold border border-slate-200 shadow-sm"
+                    title="Preview or copy data"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Preview</span>
+                  </button>
 
-                  <td className="py-4 px-4 text-center whitespace-nowrap">
-                    {renderSenderBadge(file.sender)}
-                  </td>
-
-                  <td className="py-4 px-6 text-right space-x-2 whitespace-nowrap">
+                  {onPrint && (
                     <button
-                      onClick={() => onPreview(file)}
-                      className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-extrabold border border-slate-200 shadow-sm"
-                      title="Preview or copy data"
+                      onClick={() => onPrint(file)}
+                      className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-extrabold border border-sky-200 shadow-sm"
+                      title="Print directly"
                     >
-                      <Eye className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Preview</span>
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Print</span>
                     </button>
+                  )}
 
-                    {onPrint && (
-                      <button
-                        onClick={() => onPrint(file)}
-                        className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-extrabold border border-sky-200 shadow-sm"
-                        title="Print directly"
-                      >
-                        <Printer className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">Print</span>
-                      </button>
-                    )}
+                  <button
+                    onClick={() => onDownload(file)}
+                    className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold comic-btn"
+                    title="Download to PC"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download</span>
+                  </button>
 
-                    <button
-                      onClick={() => onDownload(file)}
-                      className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold comic-btn"
-                      title="Download to PC"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Download</span>
-                    </button>
-
-                    <button
-                      onClick={() => onDelete(file.id)}
-                      className="inline-flex items-center space-x-1 p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                      title="Delete permanently"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  <button
+                    onClick={() => onDelete(file.id)}
+                    className="inline-flex items-center space-x-1 p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                    title="Delete permanently"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
       </div>
     </div>
